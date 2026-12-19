@@ -1,0 +1,82 @@
+import { ecrire, lire } from './base'
+
+export class ErreurKado extends Error {
+  constructor(code, message, details) {
+    super(message)
+    this.code = code
+    this.details = details
+  }
+}
+export const horsReseau = (e) => e?.code === 'HORS_RESEAU'
+
+// Le jeton d'accès reste en mémoire ; le jeton long est dans un cookie illisible par JavaScript.
+let acces = null
+let commerce = null
+let renouvellement = null
+let deconnecte = () => {}
+
+export const definirAcces = (jeton) => { acces = jeton }
+export const definirCommerce = (id) => { commerce = id }
+export const surDeconnexion = (fonction) => { deconnecte = fonction }
+
+async function envoyer(methode, chemin, corps) {
+  let reponse
+  try {
+    reponse = await fetch(`/api/v1${chemin}`, {
+      method: methode,
+      headers: {
+        'Content-Type': 'application/json', 'X-Kado-Client': 'web',
+        ...(acces && { Authorization: `Bearer ${acces}` }),
+        ...(commerce && { 'X-Kado-Merchant': commerce }),
+      },
+      body: corps === undefined ? undefined : JSON.stringify(corps),
+      signal: AbortSignal.timeout(8000), // un réseau trop lent vaut une absence de réseau
+    })
+  } catch {
+    throw new ErreurKado('HORS_RESEAU', 'Pas de réseau pour le moment.')
+  }
+  if (reponse.status === 204) return null
+  const json = await reponse.json().catch(() => null)
+  if (reponse.ok) return json
+  // Le serveur est injoignable derrière son relais : même conduite que sans réseau.
+  if (!json?.error && reponse.status >= 500) throw new ErreurKado('HORS_RESEAU', 'Kado ne répond pas pour le moment.')
+  throw new ErreurKado(json?.error?.code ?? 'INTERNAL', json?.error?.message ?? 'Une erreur est survenue. Réessayez.', json?.error?.details)
+}
+
+/** Une seule demande à la fois, même si dix écrans découvrent ensemble que l'accès a expiré. */
+export function renouveler() {
+  renouvellement ??= envoyer('POST', '/auth/refresh', {})
+    .then((r) => { acces = r.access })
+    .finally(() => { renouvellement = null })
+  return renouvellement
+}
+
+export async function appeler(methode, chemin, corps) {
+  try {
+    return await envoyer(methode, chemin, corps)
+  } catch (e) {
+    if (e.code !== 'UNAUTHENTICATED' || chemin.startsWith('/auth/')) throw e
+    acces = null
+    try {
+      await renouveler()
+    } catch (refus) {
+      if (!horsReseau(refus)) deconnecte()
+      throw refus
+    }
+    return envoyer(methode, chemin, corps)
+  }
+}
+
+/** Lecture avec secours local : sans réseau, on rend la dernière copie et sa date. */
+export async function lireAvecCopie(chemin, proprietaire) {
+  const cle = `${proprietaire}|${commerce ?? ''}|${chemin}`
+  try {
+    const donnees = await appeler('GET', chemin)
+    await ecrire('cache', { donnees, date: Date.now() }, cle)
+    return { donnees, date: null }
+  } catch (e) {
+    const copie = horsReseau(e) && (await lire('cache', cle))
+    if (copie) return copie
+    throw e
+  }
+}
