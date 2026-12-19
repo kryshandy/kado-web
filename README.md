@@ -37,7 +37,7 @@ Ouvrez ensuite `http://localhost:4173`.
 | `/` | Présentation |
 | `/connexion` | Numéro de téléphone, puis code |
 | `/q` | Ouverture d'un QR scanné. Le code est après `#`, donc jamais envoyé au serveur web |
-| `/app` | Client : cartes, code, scanner, cadeaux, partage, profil |
+| `/app` | Client : cartes, code, scanner, cadeaux, rappels, partage, profil |
 | `/caisse` | Tout employé d'un commerce |
 | `/commerce` | Chef de caisse, gérant, propriétaire |
 | `/admin` | Équipe Kado |
@@ -56,6 +56,10 @@ Cacher une page ne protège rien : c'est toujours le serveur qui vérifie les dr
 | `src/coeur/horsligne.js` | Ventes et tickets gardés sans réseau |
 | `src/coeur/regles.js` | Aperçu immédiat d'une règle |
 | `src/coeur/fichier.js` | Lecture du fichier de ventes |
+| `src/coeur/position.js` | Distance, boutique la plus proche, lecture d'un lien de carte |
+| `src/coeur/notifications.js` | Abonnement de ce navigateur aux rappels |
+| `src/coeur/activite.js` | Activité gardée puis envoyée, avec l'accord du client |
+| `public/notifications.js` | Reçoit les rappels, site fermé compris |
 | `src/interface` | Éléments communs et icônes |
 | `src/pages` | Les écrans |
 | `public/api-partenaire.yaml` | Description OpenAPI de l'API partenaire |
@@ -68,7 +72,8 @@ Cacher une page ne protège rien : c'est toujours le serveur qui vérifie les dr
 3. **Garder la vente avant de la signer.** Sinon fermer la page pourrait donner deux ventes au même numéro.
 4. **La session longue reste dans le cookie**, illisible par le code de la page.
 5. **Pas de script venu d'ailleurs.** La politique de sécurité du site les bloque.
-6. **Une mise à jour se propose, elle ne s'impose pas** : une caisse ne doit pas se recharger en pleine vente.
+6. **La position du client reste dans le navigateur.** Elle ne va dans aucune requête.
+7. **Une mise à jour se propose, elle ne s'impose pas** : une caisse ne doit pas se recharger en pleine vente.
 
 ## Tester
 
