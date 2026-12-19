@@ -47,12 +47,12 @@ const Pret = ({ children }) => (useSession().moi ? children : null)
 const ECRANS = [
   ['client', '/app', 'Marché Horizon'], ['client', `/app/cartes/${commerce}`, 'Achat annulé'], ['client', `/app/cartes/${commerce}/partage`, '14/03'],
   ['client', '/app/code', '30 secondes'], ['client', '/app/cadeaux', 'un cadeau'], ['client', `/app/cadeaux/${cadeau}`, 'un cadeau'],
-  ['client', '/app/decouvrir', 'Marché Horizon'], ['client', '/app/partages', 'Marché Horizon'], ['client', '/app/profil', 'Appareil de test'],
-  ['commerce', '/caisse', 'Montant'], ['commerce', '/commerce', 'Clients actifs'], ['commerce', '/commerce/regles', 'Fidélité'],
+  ['client', '/app/decouvrir', 'Marché Horizon'], ['client', '/app/partages', 'Marché Horizon'], ['client', '/app/rappels', 'Un cadeau vous attend'], ['client', '/app/profil', 'Appareil de test'],
+  ['commerce', '/caisse', 'Montant'], ['commerce', '/commerce', 'Ont acheté sous 3 jours'], ['commerce', '/commerce/regles', 'Fidélité'],
   ['commerce', `/commerce/regles/${regle}`, 'un cadeau'], ['commerce', '/commerce/regles/nouvelle', 'Nouvelle règle'], ['commerce', '/commerce/clients', 'Awa'],
   ['commerce', '/commerce/operations', 'Montant tapé deux fois'], ['commerce', '/commerce/equipe', 'Serge Tabi'], ['commerce', '/commerce/caisses', 'Appareil de test'],
   ['commerce', '/commerce/logiciel', 'Caisse Essos'], ['commerce', '/commerce/reglages', 'Rond-point Essos'],
-  ['admin', '/admin', 'Clients'], ['admin', '/admin/commerces', 'Marché Horizon'], ['admin', '/admin/clients', 'Motif'], ['admin', '/admin/operations', 'Montant tapé deux fois'],
+  ['admin', '/admin', 'Clients'], ['admin', '/admin/activite', 'Rappels touchés'], ['admin', '/admin/commerces', 'Marché Horizon'], ['admin', '/admin/clients', 'Motif'], ['admin', '/admin/operations', 'Montant tapé deux fois'],
   ['admin', '/admin/fraude', '1042'], ['admin', '/admin/appareils', 'Appareil de test'], ['admin', '/admin/api', 'Caisse Essos'], ['admin', '/admin/equipe', 'Équipe Kado'], ['admin', '/admin/journal', 'Marché Horizon'],
   ['client', '/', 'Je suis client'], ['client', '/developpeurs', 'API'],
 ]

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { appeler, definirAcces, definirCommerce, horsReseau, renouveler, surDeconnexion } from './coeur/api'
 import { bd, ecrire, lire, retirer } from './coeur/base'
 import { envoyerTickets, oublierTelephone, preparerTelephone, telephoneDe } from './coeur/horsligne'
+import { desabonner } from './coeur/notifications'
 
 const Contexte = createContext(null)
 export const useSession = () => useContext(Contexte)
@@ -26,6 +27,7 @@ export function Session({ children }) {
 
   const annoncer = useCallback((texte, action) => setAnnonce({ texte, action, cle: Date.now() }), [])
   const oublier = useCallback(async () => {
+    await desabonner({ prevenir: false })
     await nettoyer()
     setMoi(null)
   }, [])
@@ -84,7 +86,7 @@ export function Session({ children }) {
       return { profil: await actualiser(), nouveau: isNew }
     },
     // Page rechargée : rien de ce compte ne reste en mémoire, et le suivant arrive dans son propre espace.
-    quitter: async () => { await appeler('POST', '/auth/logout', {}); await nettoyer(); window.location.replace('/ouvrir') },
+    quitter: async () => { await desabonner({ prevenir: true }); await appeler('POST', '/auth/logout', {}); await nettoyer(); window.location.replace('/ouvrir') },
   }), [moi, enLigne, commerce, annoncer, actualiser, oublier])
 
   return (

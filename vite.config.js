@@ -30,8 +30,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['notifications.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        globIgnores: ['**/icone-masquable.png'],
+        globIgnores: ['**/icone-masquable.png', 'notifications.js'],
         // Les réponses de l'API ne sont jamais mises en cache ici : elles contiennent des données personnelles.
         navigateFallbackDenylist: [/^\/api\//],
       },

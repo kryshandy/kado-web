@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
 import { appeler, horsReseau } from '../../coeur/api'
 import { codeClient, garderTicket, oublierTicket, telephoneDe, ticketsGardes } from '../../coeur/horsligne'
+import { ecrireDistance, itineraire, maPosition, plusProche } from '../../coeur/position'
 import { Carte } from '../../interface/Carte'
 import { Bouton, Champ, Etiquette, Formulaire, Lecture, Page, Qr, Vide, useLecture } from '../../interface/communs'
 import { Coque } from '../../interface/Coque'
@@ -11,6 +12,8 @@ import { Scanner } from '../../interface/Scanner'
 import { useSession } from '../../session'
 import { Gain, TicketGarde } from '../Gain'
 import { Partage, Partages, Profil } from './Profil'
+import { Rappels } from './Rappels'
+import { Veille } from './Veille'
 
 const LIENS = [
   { vers: '/app', nom: 'Cartes', icone: 'cartes', exact: true },
@@ -23,6 +26,7 @@ const LIENS = [
 export default function Client() {
   return (
     <Coque espace="app" liens={LIENS} genre="client">
+      <Veille />
       <Routes>
         <Route index element={<Cartes />} />
         <Route path="cartes/:id" element={<Detail />} />
@@ -34,6 +38,7 @@ export default function Client() {
         <Route path="decouvrir" element={<Decouvrir />} />
         <Route path="recu/:magasin" element={<Recu />} />
         <Route path="profil" element={<Profil />} />
+        <Route path="rappels" element={<Rappels />} />
         <Route path="partages" element={<Partages />} />
         <Route path="*" element={<Navigate to="/app" replace />} />
       </Routes>
@@ -214,17 +219,22 @@ function Decouvrir() {
   const boutiques = useLecture('/shops')
   const cartes = useLecture('/me/cards')
   const [recherche, setRecherche] = useState('')
+  const [ici, setIci] = useState(null)
   const miennes = new Set(cartes.donnees?.map((c) => c.merchant.id))
   const texte = recherche.trim().toLowerCase()
   return (
     <Page titre="Découvrir">
       <label className="champ">Commerce, activité ou quartier<input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)} /></label>
+      <div>{ici ? <Etiquette genre="ok"><Icone nom="repere" taille={18} />Les plus proches d’abord</Etiquette> : <Bouton genre="second" onClick={async () => setIci((await maPosition()).point)}><Icone nom="repere" />Autour de moi</Bouton>}</div>
       <Lecture de={boutiques}>{(toutes) => {
         const trouvees = toutes.filter((b) => [b.name, b.sector, ...b.stores.map((s) => s.address)].join(' ').toLowerCase().includes(texte))
+          .map((b) => ({ ...b, proche: plusProche(b.stores, ici) }))
+        if (ici) trouvees.sort((a, b) => (a.proche?.metres ?? Infinity) - (b.proche?.metres ?? Infinity))
         if (!trouvees.length) return <Vide titre="Aucun commerce ne correspond"><p>Essayez un autre mot.</p></Vide>
         return <div className="grille">{trouvees.map((b) => (
           <div key={b.id} className="panneau pile-s">
-            <div className="ligne"><span className="pastille" style={{ background: b.color }}>{b.name[0]}</span><div className="large"><h2>{b.name}</h2><p className="petit doux">{b.sector}{b.stores[0]?.address && `, ${b.stores[0].address}`}</p></div></div>
+            <div className="ligne"><span className="pastille" style={{ background: b.color }}>{b.name[0]}</span><div className="large"><h2>{b.name}</h2><p className="petit doux">{b.sector}{(b.proche ?? b.stores[0])?.address && `, ${(b.proche ?? b.stores[0]).address}`}</p></div></div>
+            {b.proche && <div className="ligne entre">{ici ? <b>À {ecrireDistance(b.proche.metres)}</b> : <span />}<a className="bouton second mini" href={itineraire(b.proche)} target="_blank" rel="noreferrer"><Icone nom="repere" taille={18} />Y aller</a></div>}
             {b.offers.map((o) => <p key={o} className="panneau sable petit">{o}</p>)}
             {miennes.has(b.id) ? <Etiquette genre="ok"><Icone nom="coche" taille={18} />Dans mes cartes</Etiquette>
               : <Bouton genre="second" onClick={async () => { await appeler('POST', '/me/cards', { merchantId: b.id }); annoncer(`Carte ${b.name} ajoutée.`); await cartes.recharger() }}>Ajouter la carte</Bouton>}

@@ -8,6 +8,7 @@ import { ETATS, OFFRES, ROLES, SECTEURS, fcfa, jour, nombre, quand } from '../..
 import { Icone } from '../../interface/icones'
 import { Operations, Pagine } from '../../interface/Operations'
 import { useSession } from '../../session'
+import { FicheMagasin } from './Position'
 import Logiciel from './Logiciel'
 import { Editeur, Regles } from './Regles'
 
@@ -62,9 +63,24 @@ function Tableau30() {
             <div className="barres" role="img" aria-label={`Achats par jour, au plus ${haut} en un jour`}>{s.perDay.map((d) => <i key={d.day} style={{ height: `${(d.purchases / haut) * 100}%` }} title={`${jour(d.day)} : ${d.purchases}`} />)}</div>
             <div className="ligne entre petit doux"><span>{jour(s.perDay[0].day)}</span><span>au plus {haut} par jour</span><span>aujourd’hui</span></div>
           </section>
+          <Retours />
         </Page>
       )
     }}</Lecture>
+  )
+}
+
+/** Les rappels font-ils revenir ? Des totaux, jamais des noms. */
+function Retours() {
+  const activite = useLecture('/merchant/activity')
+  return (
+    <section className="panneau pile"><h2>Vos rappels font-ils revenir ?</h2>
+      <Lecture de={activite}>{(a) => [['reminders', 'Rappels reçus'], ['nearby', 'Passages près du magasin']].map(([cle, nom]) => (
+        <div key={cle} className="pile-s"><b>{nom}</b>{a[cle] ? <div className="chiffres"><Chiffre nom="Clients prévenus" valeur={nombre(a[cle].people)} /><Chiffre nom="Ont touché l’alerte" valeur={nombre(a[cle].opened)} /><Chiffre nom="Ont acheté sous 3 jours" valeur={nombre(a[cle].returned)} /></div>
+          : <p className="petit doux">Affiché à partir de {a.minimum} clients, pour ne trahir personne.</p>}</div>
+      ))}</Lecture>
+      <p className="petit doux">Sur 30 jours, chez les clients qui acceptent de partager leur activité.</p>
+    </section>
   )
 }
 
@@ -139,7 +155,7 @@ function Reglages() {
   const { commerce, actualiser, annoncer } = useSession()
   const fiche = useLecture('/merchant')
   const magasins = useLecture('/merchant/stores')
-  const [ajout, setAjout] = useState(false)
+  const [ouverte, setOuverte] = useState(null) // null : fermée ; {} : nouvel établissement
   const proprietaire = commerce.role === 'OWNER'
   return (
     <Page titre="Réglages">
@@ -154,14 +170,12 @@ function Reglages() {
           </section>
           <div className="pile">
             <section className="panneau pile-s"><h2>Offre {OFFRES[m.plan]}</h2><p className="doux">Pour changer d’offre, écrivez à l’équipe Kado. Le paiement en ligne arrive bientôt.</p></section>
-            <section className="panneau"><h2>Établissements</h2><Lecture de={magasins}>{(l) => l.map((s) => <div key={s.id} className="rangee"><Icone nom="boutique" /><span><b>{s.name}</b><br /><span className="petit doux">{s.address}</span></span></div>)}</Lecture>
-              {proprietaire && <Bouton genre="second mini" onClick={() => setAjout(true)}>Ajouter un établissement</Bouton>}</section>
+            <section className="panneau"><h2>Établissements</h2><Lecture de={magasins}>{(l) => l.map((s) => <div key={s.id} className="rangee"><Icone nom="boutique" /><span className="large"><b>{s.name}</b><br /><span className="petit doux">{s.address}</span>{s.latitude == null && <><br /><Etiquette genre="attention">Sans position</Etiquette></>}</span>{proprietaire && <button type="button" className="bouton second mini" onClick={() => setOuverte(s)}>Modifier</button>}</div>)}</Lecture>
+              {proprietaire && <Bouton genre="second mini" onClick={() => setOuverte({})}>Ajouter un établissement</Bouton>}</section>
           </div>
         </div>
       )}</Lecture>
-      {ajout && <Fenetre titre="Nouvel établissement" fermer={() => setAjout(false)}><Formulaire libelle="Ajouter" envoyer={async (c) => { await appeler('POST', '/merchant/stores', c); await magasins.recharger(); setAjout(false) }}>
-        <Champ nom="name" libelle="Nom" placeholder="Bastos" required maxLength={100} autoFocus /><Champ nom="address" libelle="Adresse ou repère" maxLength={200} />
-      </Formulaire></Fenetre>}
+      {ouverte && <FicheMagasin magasin={ouverte.id ? ouverte : null} enregistre={magasins.recharger} fermer={() => setOuverte(null)} />}
     </Page>
   )
 }

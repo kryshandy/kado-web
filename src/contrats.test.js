@@ -59,7 +59,8 @@ describe('contrat avec le serveur', () => {
     expect([...SECTEURS].sort()).toEqual([...listes.activite].sort())
     const contient = (fichier, valeurs) => valeurs.filter((v) => !new RegExp(`\\b${v}\\b`).test(lire(`src/${fichier}`)))
     expect(contient('pages/client/Profil.jsx', listes.partage)).toEqual([])
-    expect(contient('pages/admin/Admin.jsx', [...listes.administration, 'SAME_CASHIER'])).toEqual([])
+    expect(contient('pages/admin/Admin.jsx', [...listes.administration, ...listes.evenement, 'SAME_CASHIER'])).toEqual([])
+    expect(contient('pages/client/Rappels.jsx', listes.frequence)).toEqual([])
     expect(contient('pages/commerce/Regles.jsx', [...listes.compteur, ...listes.recompense, ...listes.cycle])).toEqual([])
   })
 

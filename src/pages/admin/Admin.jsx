@@ -16,6 +16,7 @@ const NOMS = { SUPER_ADMIN: 'Super administrateur', COMPLIANCE: 'Conformité', S
 // Le menu n'affiche que ce que le rôle peut ouvrir ; le serveur revérifie (backend/backoffice/permissions.py).
 const SECTIONS = [
   ['', 'Ensemble', 'graphique', TOUS, VueEnsemble],
+  ['activite', 'Activité', 'activite', TOUS, Activite],
   ['commerces', 'Commerces', 'boutique', TOUS, Commerces],
   ['clients', 'Clients', 'gens', ['SUPER_ADMIN', 'SUPPORT'], Clients],
   ['operations', 'Opérations', 'recu', [...CONFORMITE, 'SUPPORT'], ToutesOperations],
@@ -48,6 +49,28 @@ function VueEnsemble() {
         <Page titre={afaire.length ? 'À traiter aujourd’hui' : 'Tout est à jour'}>
           {afaire.length > 0 && <div className="panneau">{afaire.map(([n, un, plusieurs, vers]) => <a key={vers} className="rangee" href={vers}><Icone nom="alerte" /><b className="large">{n} {n > 1 ? plusieurs : un}</b><Icone nom="droite" /></a>)}</div>}
           <div className="panneau chiffres"><Chiffre nom="Commerces actifs" valeur={nombre(v.activeMerchants)} /><Chiffre nom="Clients avec une carte" valeur={nombre(v.clients)} /><Chiffre nom="Achats enregistrés" valeur={nombre(v.transactions)} /></div>
+        </Page>
+      )
+    }}</Lecture>
+  )
+}
+
+const EVENEMENTS = { APP_OPENED: 'Ouvertures', REMINDER_SENT: 'Rappels reçus', REMINDER_OPENED: 'Rappels touchés', NEARBY_SENT: 'Passages signalés', NEARBY_OPENED: 'Passages touchés' }
+const mois = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
+
+function Activite() {
+  const lecture = useLecture('/admin/activity')
+  return (
+    <Lecture de={lecture}>{(a) => {
+      const haut = Math.max(1, ...a.perDay.map((d) => d.people))
+      return (
+        <Page titre="Activité des clients" sous={`30 derniers jours. Clients ayant donné leur accord : ${nombre(a.agreed)}`}>
+          <div className="panneau chiffres"><Chiffre nom="Clients actifs" valeur={nombre(a.activePeople)} />{Object.entries(EVENEMENTS).map(([cle, nom]) => <Chiffre key={cle} nom={nom} valeur={nombre(a.totals[cle])} />)}</div>
+          <section className="panneau pile"><h2>Clients actifs par jour</h2>
+            <div className="barres" role="img" aria-label={`Clients actifs par jour, au plus ${haut}`}>{a.perDay.map((d) => <i key={d.day} style={{ height: `${(d.people / haut) * 100}%` }} title={`${jour(d.day)} : ${d.people} clients, ${d.reminders} rappels, ${d.nearby} passages`} />)}</div>
+            <div className="ligne entre petit doux"><span>{jour(a.perDay[0].day)}</span><span>au plus {haut} par jour</span><span>aujourd’hui</span></div></section>
+          <Tableau colonnes={['Mois', 'Ouvertures', 'Rappels reçus', 'Passages signalés']} vide="Les totaux se calculent chaque nuit." lignes={a.perMonth.map((m) => ({ cle: m.month, cellules: [mois.format(new Date(m.month)), nombre(m.opened), nombre(m.reminders), nombre(m.nearby)] }))} />
+          <p className="petit doux">Événements détaillés gardés : {nombre(a.storedEvents)}, effacés après {a.keptDays} jours. Les totaux par mois restent. Aucune position GPS n’est enregistrée.</p>
         </Page>
       )
     }}</Lecture>

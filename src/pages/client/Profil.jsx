@@ -9,7 +9,7 @@ import { invitationInstaller, useSession } from '../../session'
 
 const GROUPES = [
   ['Pour vous reconnaître', [['FIRST_NAME', 'Mon prénom', 'On vous accueille par votre prénom'], ['LAST_NAME', 'Mon nom'], ['PHONE', 'Mon numéro', 'La boutique pourra vous appeler'], ['BIRTHDAY', 'Mon anniversaire', 'Le jour et le mois, jamais l’année'], ['SEX', 'Femme ou homme']]],
-  ['Pour vous écrire', [['NOTIFICATIONS', 'Notifications', 'Offres et cadeaux qui expirent'], ['SMS', 'SMS', 'Kado l’envoie, votre numéro reste caché'], ['WHATSAPP', 'WhatsApp', 'Kado l’envoie, votre numéro reste caché']]],
+  ['Pour vous écrire', [['NOTIFICATIONS', 'Notifications', 'Rappels et cadeaux qui expirent'], ['SMS', 'SMS', 'Kado l’envoie, votre numéro reste caché'], ['WHATSAPP', 'WhatsApp', 'Kado l’envoie, votre numéro reste caché']]],
 ]
 
 export function Partage() {
@@ -103,6 +103,7 @@ export function Profil() {
         </section>
         <div className="pile">
           <section className="panneau">
+            <Link className="rangee" to="/app/rappels"><Icone nom="cloche" /><span className="large"><b>Mes rappels</b></span><Icone nom="droite" /></Link>
             <Link className="rangee" to="/app/partages"><Icone nom="cadenas" /><span className="large"><b>Ce que je partage</b></span><Icone nom="droite" /></Link>
             <Link className="rangee" to="/inscrire"><Icone nom="boutique" /><span className="large"><b>J’ai un commerce</b></span><Icone nom="droite" /></Link>
           </section>
