@@ -1,0 +1,166 @@
+import { useCallback, useEffect, useState } from 'react'
+import { appeler, horsReseau } from '../coeur/api'
+import { autoriserCaisse, caisseDe, envoyerVentes, oublierVente, vendreHorsLigne, ventesDe } from '../coeur/horsligne'
+import { Bouton, Champ, Etiquette, Fenetre, Formulaire, Qr } from '../interface/communs'
+import { Coque } from '../interface/Coque'
+import { fcfa, quand, unites } from '../interface/formats'
+import { Icone } from '../interface/icones'
+import { Scanner } from '../interface/Scanner'
+import { useSession } from '../session'
+
+const GERANTS = ['MANAGER', 'OWNER']
+
+function Pave({ montant, changer }) {
+  const taper = (t) => changer((m) => (t === '' ? Math.floor(m / 10) : Math.min(Number(`${m}${t}`), 10_000_000)))
+  return (
+    <div className="pave">
+      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map((t) => <button type="button" key={t} onClick={() => taper(t)}>{t}</button>)}
+      <button type="button" aria-label="Effacer le dernier chiffre" onClick={() => taper('')} disabled={!montant}><Icone nom="effacer" /></button>
+    </div>
+  )
+}
+
+const ETAT = { A_ENVOYER: ['À envoyer', 'attention'], ENVOYEE: ['Envoyée', 'ok'], REFUSEE: ['Refusée', 'non'] }
+
+function Ventes({ ventes, recharger, envoyer }) {
+  return (
+    <div className="pile">
+      <Bouton onClick={envoyer} disabled={!ventes.some((v) => v.etat === 'A_ENVOYER')}>Envoyer maintenant</Bouton>
+      <div>{ventes.map((v) => (
+        <div key={`${v.caisse}${v.n}`} className="rangee">
+          <div className="large"><b>{fcfa(v.montant)}</b><p className="petit doux">Vente n° {v.n}, {quand(v.moment * 1000)}{v.client ? ', client scanné' : ''}</p>{v.resultat?.message && <p className="petit erreur">{v.resultat.message}</p>}</div>
+          <Etiquette genre={ETAT[v.etat][1]}>{ETAT[v.etat][0]}</Etiquette>
+          {v.etat === 'REFUSEE' && <Bouton genre="second mini" onClick={async () => { await oublierVente(v); await recharger() }}>J’ai vu</Bouton>}
+        </div>
+      ))}</div>
+    </div>
+  )
+}
+
+export default function Caisse() {
+  const { commerce } = useSession()
+  return <Coque espace="caisse" genre="caisse"><Guichet key={commerce.merchantId} /></Coque>
+}
+
+function Guichet() {
+  const { commerce, enLigne, annoncer } = useSession()
+  const [montant, setMontant] = useState(0)
+  const [caisse, setCaisse] = useState(undefined)
+  const [ventes, setVentes] = useState([])
+  const [vue, setVue] = useState(null) // { type: 'ticket' | 'client' | 'cadeau' | 'credite' | 'remettre', … }
+  const id = commerce.merchantId
+
+  const recharger = useCallback(async () => setVentes(await ventesDe(id)), [id])
+  const envoyer = useCallback(async () => {
+    await envoyerVentes(id)
+    await recharger()
+  }, [id, recharger])
+
+  useEffect(() => {
+    caisseDe(id).then(setCaisse)
+    recharger()
+    const essayer = () => envoyer().catch(() => {}) // la file reste intacte, on réessaie plus tard
+    essayer()
+    const minuterie = setInterval(essayer, 30_000)
+    window.addEventListener('online', essayer)
+    return () => { clearInterval(minuterie); window.removeEventListener('online', essayer) }
+  }, [id, recharger, envoyer])
+
+  const attente = ventes.filter((v) => v.etat === 'A_ENVOYER').length
+  const refus = ventes.filter((v) => v.etat === 'REFUSEE').length
+  const fini = () => { setVue(null); setMontant(0); recharger() }
+
+  const signerVente = async (client) => {
+    if (!caisse) throw new Error(GERANTS.includes(commerce.role) ? 'Autorisez d’abord cet appareil à travailler sans réseau.' : 'Cet appareil n’est pas encore autorisé sans réseau. Demandez au gérant.')
+    if (montant > commerce.maxAmount) throw new Error(`Votre limite est de ${fcfa(commerce.maxAmount)}. Demandez à un responsable.`)
+    return vendreHorsLigne({ commerce: id, montant, matricule: commerce.code, client })
+  }
+  const encaisser = async () => {
+    if (enLigne) {
+      try {
+        const { qrUrl, expiresAt } = await appeler('POST', '/cashier/tickets', { amount: montant })
+        return setVue({ type: 'ticket', qr: qrUrl, fin: `Valable jusqu’à ${new Date(expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` })
+      } catch (e) {
+        if (!horsReseau(e)) throw e // sinon, on continue sans réseau
+      }
+    }
+    const vente = await signerVente()
+    await recharger()
+    setVue({ type: 'ticket', qr: `${window.location.origin}/q#${vente.jeton}`, fin: 'Sans réseau : le client a 3 jours pour l’ajouter.' })
+  }
+  const clientScanne = async ({ jeton }) => {
+    try {
+      const vente = await signerVente(jeton)
+      await envoyer().catch(() => {})
+      const envoyee = (await ventesDe(id)).find((v) => v.n === vente.n && v.caisse === vente.caisse)
+      setVue({ type: 'credite', vente: envoyee })
+    } catch (e) {
+      annoncer(e.message)
+      setVue(null)
+    }
+  }
+  const cadeauScanne = async ({ jeton }) => {
+    try {
+      setVue({ type: 'remettre', cadeau: await appeler('POST', '/cashier/rewards', { token: jeton }) })
+    } catch (e) {
+      annoncer(horsReseau(e) ? 'Remettre un cadeau demande du réseau, pour qu’il ne serve qu’une fois.' : e.message)
+      setVue(null)
+    }
+  }
+
+  if (vue?.type === 'ticket') return (
+    <div className="pile centre"><h1>Faites scanner ce code</h1><p className="chiffre">{fcfa(montant)}</p><Qr contenu={vue.qr} titre="Code du ticket à scanner par le client" /><p className="doux">{vue.fin}</p><button type="button" className="bouton" onClick={fini}>Client suivant</button></div>
+  )
+  if (vue?.type === 'credite') {
+    const { etat, resultat } = vue.vente
+    const gain = resultat?.programs?.find((p) => p.gained)
+    return (
+      <div className="pile centre">
+        {etat === 'REFUSEE' ? <><h1>Points non ajoutés</h1><p>{resultat.message}</p></>
+          : etat === 'ENVOYEE' ? <><h1>{gain ? `${unites(gain.gained, gain.unit)} pour ${resultat.client}` : 'Achat enregistré, sans point'}</h1><p className="doux">Achat de {fcfa(vue.vente.montant)}</p></>
+            : <><h1>Vente gardée</h1><p>Le client recevra ses points au retour du réseau.</p></>}
+        <button type="button" className="bouton" onClick={fini}>Client suivant</button>
+      </div>
+    )
+  }
+  if (vue?.type === 'remettre') return (
+    <div className="pile centre"><h1>{vue.cadeau.reward.label}</h1>{vue.cadeau.reward.maxDiscountAmount && <p>Sans dépasser {fcfa(vue.cadeau.reward.maxDiscountAmount)}.</p>}<p>Le cadeau est réservé pendant 10 minutes.</p><Bouton genre="accent" onClick={async () => { await appeler('POST', `/cashier/rewards/${vue.cadeau.rewardId}/deliver`); annoncer('Cadeau remis.'); fini() }}>Cadeau remis au client</Bouton><button type="button" className="bouton second" onClick={fini}>Annuler</button></div>
+  )
+  if (vue) return (
+    <div className="pile"><div className="ligne"><button type="button" className="rond" aria-label="Retour" onClick={() => setVue(null)}><Icone nom="gauche" /></button><h1>{vue.type === 'client' ? `Code du client, ${fcfa(montant)}` : 'Code du cadeau'}</h1></div>
+      {vue.type === 'client' ? <Scanner types={['C']} lu={clientScanne} consigne="Le client ouvre Kado, puis « Mon code »." /> : <Scanner types={['R']} lu={cadeauScanne} consigne="Le client ouvre son cadeau et vous montre le code." />}
+    </div>
+  )
+
+  return (
+    <div className="pile">
+      {commerce.status !== 'ACTIVE' && <p className="panneau sable">{commerce.status === 'PENDING' ? 'Kado vérifie encore votre dossier. Vous pourrez donner des points après l’accord.' : 'Ce commerce ne peut pas donner de points pour le moment.'}</p>}
+      {attente + refus > 0 && <button type="button" className="panneau sable ligne" onClick={() => setVue(null) || document.getElementById('ventes').showModal()}><Icone nom="synchro" /><span className="large" style={{ textAlign: 'left' }}>{[attente && `${attente} vente${attente > 1 ? 's' : ''} à envoyer`, refus && `${refus} refusée${refus > 1 ? 's' : ''}`].filter(Boolean).join(', ')}</span><Icone nom="droite" /></button>}
+      <dialog id="ventes" aria-label="Ventes gardées"><div className="pile"><div className="ligne entre"><h2>Ventes gardées</h2><form method="dialog"><button className="bouton second mini">Fermer</button></form></div><Ventes ventes={ventes} recharger={recharger} envoyer={envoyer} /></div></dialog>
+      <div className="panneau centre"><p className="doux">Montant de l’achat</p><p className="chiffre" style={{ fontSize: 40 }} aria-live="polite">{fcfa(montant)}</p></div>
+      <Pave montant={montant} changer={setMontant} />
+      <Bouton genre="accent" disabled={!montant} onClick={encaisser}><Icone nom="qr" />Afficher le code</Bouton>
+      <div className="ligne plie">
+        <button type="button" className="bouton second large" disabled={!montant} onClick={() => setVue({ type: 'client' })}><Icone nom="scanner" />Scanner le client</button>
+        <button type="button" className="bouton second large" onClick={() => setVue({ type: 'cadeau' })}><Icone nom="cadeau" />Remettre un cadeau</button>
+      </div>
+      {caisse === undefined && GERANTS.includes(commerce.role) && <Autoriser commerce={id} pret={setCaisse} />}
+      {caisse && <p className="petit doux centre">Caisse « {caisse.nom} », prête sans réseau.</p>}
+    </div>
+  )
+}
+
+function Autoriser({ commerce, pret }) {
+  const [ouvert, setOuvert] = useState(false)
+  return (
+    <>
+      <button type="button" className="rangee panneau" onClick={() => setOuvert(true)}><Icone nom="horsligne" /><span className="large"><b>Travailler sans réseau</b><br /><span className="petit doux">Autorisez cet appareil une fois, il pourra continuer pendant les coupures.</span></span><Icone nom="droite" /></button>
+      {ouvert && <Fenetre titre="Autoriser cet appareil" fermer={() => setOuvert(false)}>
+        <p>Il pourra donner des tickets au nom de votre commerce. Vous pouvez le bloquer à tout moment dans « Caisses ».</p>
+        <Formulaire libelle="Autoriser" envoyer={async ({ nom }) => { pret(await autoriserCaisse(commerce, nom)); setOuvert(false) }}>
+          <Champ nom="nom" libelle="Nom de cet appareil" placeholder="Comptoir" required minLength={2} maxLength={60} autoFocus />
+        </Formulaire>
+      </Fenetre>}
+    </>
+  )
+}
