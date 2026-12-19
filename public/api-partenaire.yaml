@@ -1,0 +1,123 @@
+openapi: 3.0.3
+info:
+  title: API partenaire Kado
+  version: "1.0"
+  description: |
+    Relie un logiciel de caisse ou un ERP à Kado. La facturation reste dans votre logiciel :
+    Kado reçoit seulement un numéro de ticket, un montant et une heure. Guide complet : /developpeurs
+servers:
+  - url: https://{adresse}/api/partner/v1
+    variables: { adresse: { default: VOTRE-ADRESSE-KADO } }
+security: [{ cle: [] }]
+paths:
+  /status:
+    get:
+      summary: Vérifier la clé et le magasin
+      responses:
+        "200": { description: La clé marche, content: { application/json: { schema: { type: object, properties: { merchant: { type: string }, store: { type: string }, active: { type: boolean }, serverTime: { type: string, format: date-time } } } } } }
+        default: { $ref: "#/components/responses/Erreur" }
+  /sales:
+    get:
+      summary: Ventes reçues un jour donné
+      parameters:
+        - { name: date, in: query, schema: { type: string, format: date }, description: "Aujourd'hui si absente" }
+        - { name: limit, in: query, schema: { type: integer, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, default: 0 } }
+      responses:
+        "200": { description: Totaux de toute la journée et page de ventes, content: { application/json: { schema: { type: object, properties: { date: { type: string, format: date }, count: { type: integer }, totalAmount: { type: integer }, totalRefunded: { type: integer }, sales: { type: array, items: { type: object, properties: { reference: { type: string }, amount: { type: integer }, refunded: { type: integer }, credited: { type: boolean } } } } } } } } }
+        default: { $ref: "#/components/responses/Erreur" }
+    post:
+      summary: Envoyer une vente
+      description: Le même numéro avec le même montant rend toujours la même vente. Renvoyez sans crainte.
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Vente" } } } }
+      responses:
+        "201": { description: Vente connue, content: { application/json: { schema: { $ref: "#/components/schemas/VenteRecue" } } } }
+        default: { $ref: "#/components/responses/Erreur" }
+  /sales/import:
+    post:
+      summary: Envoyer jusqu'à 500 ventes
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sales], properties: { sales: { type: array, minItems: 1, maxItems: 500, items: { $ref: "#/components/schemas/Vente" } } } } } } }
+      responses:
+        "200": { description: Un résultat par ligne dans le même ordre, content: { application/json: { schema: { type: object, properties: { results: { type: array, items: { type: object, properties: { reference: { type: string }, status: { type: string, enum: [WAITING_CLIENT, CREDITED, EXPIRED, REFUNDED, REJECTED] }, code: { type: string }, message: { type: string } } } } } } } } }
+        default: { $ref: "#/components/responses/Erreur" }
+  /sales/signed:
+    post:
+      summary: Envoyer les ventes signées par une caisse sans réseau
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [sales], properties: { sales: { type: array, minItems: 1, maxItems: 50, items: { type: object, required: [sale], properties: { sale: { type: string, description: Jeton O2 de la caisse }, client: { type: string, description: Jeton C2 du client } } } } } } } } }
+      responses:
+        "200": { description: Un résultat par vente dans le même ordre }
+        default: { $ref: "#/components/responses/Erreur" }
+  /sales/{reference}:
+    parameters: [{ $ref: "#/components/parameters/Reference" }]
+    get:
+      summary: Relire une vente
+      responses:
+        "200": { description: La vente, content: { application/json: { schema: { $ref: "#/components/schemas/VenteRecue" } } } }
+        default: { $ref: "#/components/responses/Erreur" }
+  /sales/{reference}/refund:
+    parameters: [{ $ref: "#/components/parameters/Reference" }]
+    post:
+      summary: Signaler un retour total ou partiel
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [refundReference], properties: { refundReference: { $ref: "#/components/schemas/Reference" }, amount: { type: integer, minimum: 1, description: Tout ce qui reste si absent }, reason: { type: string, maxLength: 200 } } } } } }
+      responses:
+        "200":
+          description: Retour enregistré
+          content: { application/json: { schema: { allOf: [{ $ref: "#/components/schemas/VenteRecue" }, { type: object, properties: { points: { type: string, enum: [NONE, RECALCULATED, REMOVED, KEPT, ALREADY_DONE] } } }] } } }
+        default: { $ref: "#/components/responses/Erreur" }
+  /clients/lookup:
+    post:
+      summary: Reconnaître un client à partir de son code
+      description: Le nom n'apparaît que si le client a choisi de le partager avec ce commerce.
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [clientCode], properties: { clientCode: { type: string } } } } } }
+      responses:
+        "200": { description: Client et cadeaux disponibles, content: { application/json: { schema: { type: object, properties: { client: { type: string }, rewards: { type: array, items: { type: object, properties: { label: { type: string }, expiresAt: { type: string, format: date-time } } } } } } } } }
+        default: { $ref: "#/components/responses/Erreur" }
+  /rewards/redeem:
+    post:
+      summary: Réserver un cadeau pendant 10 minutes
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [rewardCode], properties: { rewardCode: { type: string } } } } } }
+      responses:
+        "200": { description: Remise à appliquer, content: { application/json: { schema: { type: object, properties: { rewardId: { type: string, format: uuid }, status: { type: string, enum: [RESERVED] }, reward: { type: object, properties: { type: { type: string, enum: [FREE_ITEM, PERCENT_DISCOUNT, AMOUNT_DISCOUNT, GIFT] }, value: { type: number, nullable: true }, label: { type: string }, maxDiscountAmount: { type: integer, nullable: true } } } } } } } }
+        default: { $ref: "#/components/responses/Erreur" }
+  /rewards/{rewardId}/deliver:
+    parameters: [{ name: rewardId, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      summary: Confirmer que la remise est appliquée
+      responses:
+        "200": { description: Cadeau utilisé }
+        default: { $ref: "#/components/responses/Erreur" }
+  /terminals:
+    post:
+      summary: Enregistrer une caisse qui signe ses tickets
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [publicKey, label], properties: { publicKey: { type: string, description: Point P-256 non compressé de 65 octets en base64url }, label: { type: string, minLength: 2, maxLength: 60 } } } } } }
+      responses:
+        "201": { description: Caisse enregistrée, content: { application/json: { schema: { type: object, properties: { deviceId: { type: string }, encryptionKey: { type: string, description: Clé AES-256 en base64url. Donnée une seule fois. } } } } } }
+        default: { $ref: "#/components/responses/Erreur" }
+components:
+  securitySchemes: { cle: { type: http, scheme: bearer, description: Une clé par magasin } }
+  parameters:
+    Reference: { name: reference, in: path, required: true, schema: { $ref: "#/components/schemas/Reference" } }
+  responses:
+    Erreur: { description: Refus ou panne, content: { application/json: { schema: { type: object, properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { nullable: true } } } } } } } }
+  schemas:
+    Reference: { type: string, pattern: "^[A-Za-z0-9._-]{1,64}$", example: C3-20261219-871 }
+    Vente:
+      type: object
+      required: [reference, amount]
+      properties:
+        reference: { $ref: "#/components/schemas/Reference" }
+        amount: { type: integer, minimum: 1, example: 16300, description: "Total payé en FCFA. Les textes « 16300.00 » et « 16 300,00 » sont acceptés." }
+        occurredAt: { type: string, format: date-time, description: "Heure de l'achat, 3 jours au plus. Sans fuseau : heure du Cameroun." }
+        clientCode: { type: string, description: Contenu du code montré par le client }
+    VenteRecue:
+      type: object
+      properties:
+        reference: { type: string }
+        amount: { type: integer }
+        refunded: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        status: { type: string, enum: [WAITING_CLIENT, CREDITED, EXPIRED, REFUNDED] }
+        qr: { type: string, nullable: true, description: À imprimer en QR code }
+        printText: { type: string, nullable: true }
+        client: { type: string, nullable: true }
+        creditRefused: { type: object, nullable: true, properties: { code: { type: string }, message: { type: string } } }
