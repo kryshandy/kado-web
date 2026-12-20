@@ -36,6 +36,7 @@ Ouvrez ensuite `http://localhost:4173`.
 |---|---|
 | `/` | Présentation |
 | `/connexion` | Numéro de téléphone, puis code |
+| `/equipe` | Connexion de l'équipe Kado : adresse e-mail, puis code |
 | `/q` | Ouverture d'un QR scanné. Le code est après `#`, donc jamais envoyé au serveur web |
 | `/app` | Client : cartes, code, scanner, cadeaux, rappels, partage, profil |
 | `/caisse` | Tout employé d'un commerce |
