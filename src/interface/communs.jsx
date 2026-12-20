@@ -22,8 +22,9 @@ export function useLecture(chemin, { toutes } = {}) {
     recharger()
     const revient = () => recharger()
     window.addEventListener('online', revient)
+    window.addEventListener('cartes', revient)
     const minuterie = toutes && setInterval(() => document.visibilityState === 'visible' && recharger(), toutes)
-    return () => { window.removeEventListener('online', revient); clearInterval(minuterie) }
+    return () => { window.removeEventListener('online', revient); window.removeEventListener('cartes', revient); clearInterval(minuterie) }
   }, [recharger, toutes])
   return { ...etat, recharger }
 }

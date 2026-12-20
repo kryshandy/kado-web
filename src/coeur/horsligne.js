@@ -52,6 +52,8 @@ async function envoyerLot(commerce) {
   for (const [i, r] of results.entries()) {
     await ecrire('ventes', { ...lot[i], etat: r.status === 'REJECTED' ? 'REFUSEE' : 'ENVOYEE', resultat: r })
   }
+  // Appareil bloqué par un responsable : on oublie ses clés, pour qu'il puisse être autorisé de nouveau.
+  if (results.some((r, i) => r.code === 'DEVICE_REVOKED' && lot[i].caisse === caisse?.id)) await retirer('appareils', `caisse|${commerce}`)
   return lot.length
 }
 
@@ -87,14 +89,35 @@ export const garderTicket = (jeton, compte) => ecrire('tickets', { jeton, compte
 export const ticketsGardes = async (compte) => (await tout('tickets')).filter((t) => !t.compte || t.compte === compte)
 export const oublierTicket = (jeton) => retirer('tickets', jeton)
 
+const aRetenter = (erreur) => horsReseau(erreur) || ['UNAUTHENTICATED', 'TOO_MANY_REQUESTS', 'INTERNAL'].includes(erreur.code)
+const enCours = new Set() // sinon l'envoi automatique réclamerait le même ticket au même moment : « déjà compté » dès le premier scan
+
+/** D'abord gardé, ensuite réclamé. Une erreur passagère garde le ticket : elle porte alors `garde`. */
+export async function reclamer(jeton, compte) {
+  enCours.add(jeton)
+  try {
+    await garderTicket(jeton, compte)
+    const gain = await appeler('POST', '/scan', { token: jeton })
+    await oublierTicket(jeton)
+    return gain
+  } catch (erreur) {
+    erreur.garde = aRetenter(erreur)
+    if (!erreur.garde) await oublierTicket(jeton)
+    throw erreur
+  } finally {
+    enCours.delete(jeton)
+  }
+}
+
 /** Réclame les tickets gardés. Rend ce qui a été gagné ou refusé, pour le montrer. */
 export async function envoyerTickets(compte) {
   const bilans = []
   for (const { jeton } of await ticketsGardes(compte)) {
+    if (enCours.has(jeton)) continue
     try {
       bilans.push({ gain: await appeler('POST', '/scan', { token: jeton }) })
     } catch (erreur) {
-      if (horsReseau(erreur) || ['UNAUTHENTICATED', 'TOO_MANY_REQUESTS', 'INTERNAL'].includes(erreur.code)) break // on réessaiera
+      if (aRetenter(erreur)) break // on réessaiera
       bilans.push({ erreur })
     }
     await oublierTicket(jeton)

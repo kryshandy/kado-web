@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router'
-import { appeler, horsReseau } from '../../coeur/api'
-import { codeClient, garderTicket, oublierTicket, telephoneDe, ticketsGardes } from '../../coeur/horsligne'
+import { appeler } from '../../coeur/api'
+import { codeClient, reclamer, telephoneDe, ticketsGardes } from '../../coeur/horsligne'
 import { ecrireDistance, itineraire, maPosition, plusProche } from '../../coeur/position'
 import { Carte } from '../../interface/Carte'
 import { Bouton, Champ, Etiquette, Formulaire, Lecture, Page, Qr, Vide, useLecture } from '../../interface/communs'
 import { Coque } from '../../interface/Coque'
-import { fcfa, jour, quand, unites } from '../../interface/formats'
+import { chez, fcfa, jour, quand, unites } from '../../interface/formats'
 import { Icone } from '../../interface/icones'
 import { Scanner } from '../../interface/Scanner'
 import { useSession } from '../../session'
@@ -60,7 +60,7 @@ function Cartes() {
         const cadeaux = cadeauxDe(cartes)
         return (
           <>
-            {cadeaux.length > 0 && <Link className="panneau sable ligne" style={{ textDecoration: 'none' }} to="cadeaux"><Icone nom="cadeau" /><span className="large">{cadeaux.length > 1 ? `${cadeaux.length} cadeaux vous attendent` : `${cadeaux[0].label} chez ${cadeaux[0].commerce.name}`}</span><Icone nom="droite" /></Link>}
+            {cadeaux.length > 0 && <Link className="panneau sable ligne" style={{ textDecoration: 'none' }} to="cadeaux"><Icone nom="cadeau" /><span className="large">{cadeaux.length > 1 ? `${cadeaux.length} cadeaux vous attendent` : `${cadeaux[0].label} ${chez(cadeaux[0].commerce.name)}`}</span><Icone nom="droite" /></Link>}
             {cartes.length ? <div className="pile-cartes">{cartes.map((c) => <Carte key={c.merchant.id} commerce={c.merchant} programme={c.programs[0]} vers={`/app/cartes/${c.merchant.id}`} />)}</div>
               : <Vide titre="Votre première carte arrive au premier scan"><p>Après un achat, scannez le code affiché par le commerçant. Vous pouvez aussi choisir une boutique maintenant.</p><p style={{ marginTop: 16 }}><Link className="bouton" to="decouvrir">Voir les boutiques</Link></p></Vide>}
           </>
@@ -103,19 +103,15 @@ function Scan() {
   const { moi } = useSession()
   const [etat, setEtat] = useState(null)
   const lu = async ({ jeton }) => {
-    await garderTicket(jeton, moi.id)
     try {
-      const gain = await appeler('POST', '/scan', { token: jeton })
-      await oublierTicket(jeton)
-      setEtat({ gain })
+      setEtat({ gain: await reclamer(jeton, moi.id) })
     } catch (erreur) {
-      if (!horsReseau(erreur)) await oublierTicket(jeton)
       setEtat({ erreur })
     }
   }
   const recommencer = () => setEtat(null)
   if (etat?.gain) return <Gain gain={etat.gain} recommencer={recommencer} />
-  if (horsReseau(etat?.erreur)) return <TicketGarde recommencer={recommencer} />
+  if (etat?.erreur.garde) return <TicketGarde recommencer={recommencer} />
   if (etat) return <div className="panneau pile"><h1>Ticket non ajouté</h1><p>{etat.erreur.message}</p><button type="button" className="bouton" onClick={recommencer}>Scanner à nouveau</button></div>
   return (
     <Page titre="Visez le code du commerçant" sous="Il s’affiche sur son écran après votre achat.">
@@ -192,16 +188,18 @@ function Cadeau() {
   const lecture = useLecture('/me/cards', { toutes: 3000 }) // on guette le scan de la caisse
   const [code, setCode] = useState(null)
   const [recu, setRecu] = useState(false)
-  if (recu) return <div className="gagne pile centre"><h1>Bon cadeau !</h1><button type="button" className="bouton accent" onClick={() => aller('/app')}>Revenir à mes cartes</button></div>
+  const fete = <div className="gagne pile centre"><h1>Bon cadeau !</h1><button type="button" className="bouton accent" onClick={() => aller('/app')}>Revenir à mes cartes</button></div>
+  if (recu) return fete
   return (
     <div className="pile"><Lecture de={lecture}>{(cartes) => {
       const cadeau = cadeauxDe(cartes).find((c) => c.id === id)
+      if (!cadeau && code) return fete // le code était affiché et la caisse vient de confirmer la remise
       if (!cadeau) return <Vide titre="Ce cadeau n’est plus disponible"><Link to="/app/cadeaux">Voir mes cadeaux</Link></Vide>
       const scanne = cadeau.status === 'RESERVED'
       return (
         <>
           <Retour vers="/app/cadeaux" titre={cadeau.label} />
-          <p className="doux">Chez {cadeau.commerce.name}, jusqu’au {jour(cadeau.expiresAt)}.</p>
+          <p className="doux">À utiliser {chez(cadeau.commerce.name)}, jusqu’au {jour(cadeau.expiresAt)}.</p>
           {scanne ? (
             <div className="panneau sable pile"><h2>La caisse a scanné votre cadeau</h2><p>Confirmez seulement quand vous l’avez en main.</p>
               <Bouton genre="accent" onClick={async () => { await appeler('POST', `/me/rewards/${id}/confirm`); setRecu(true) }}>J’ai reçu mon cadeau</Bouton></div>

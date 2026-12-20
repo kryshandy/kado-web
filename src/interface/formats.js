@@ -4,6 +4,8 @@ const date = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
 const moment = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 export const jour = (d) => date.format(new Date(d))
 export const quand = (d) => (d ? moment.format(new Date(d)) : 'jamais')
+/** « chez Jus Baobab », mais jamais « chez Chez Mama Ngono ». */
+export const chez = (nom) => `chez ${nom.replace(/^chez /i, '')}`
 export const unites = (n, unite) => (unite === 'CUMULATIVE_AMOUNT' ? fcfa(n) : `${nombre(n)} ${unite === 'STAMPS' ? 'tampon' : 'point'}${Math.abs(n) > 1 ? 's' : ''}`)
 
 export const ROLES = { OWNER: 'Propriétaire', MANAGER: 'Gérant', SUPERVISOR: 'Chef de caisse', CASHIER: 'Caisse' }

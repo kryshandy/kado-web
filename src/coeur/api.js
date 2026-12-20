@@ -60,7 +60,7 @@ export async function appeler(methode, chemin, corps) {
     try {
       await renouveler()
     } catch (refus) {
-      if (!horsReseau(refus)) deconnecte()
+      if (refus.code === 'UNAUTHENTICATED') deconnecte() // trop d'essais ou panne : la session reste bonne
       throw refus
     }
     return envoyer(methode, chemin, corps)

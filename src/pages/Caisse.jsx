@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { appeler, horsReseau } from '../coeur/api'
 import { autoriserCaisse, caisseDe, envoyerVentes, oublierVente, vendreHorsLigne, ventesDe } from '../coeur/horsligne'
 import { Bouton, Champ, Etiquette, Fenetre, Formulaire, Qr } from '../interface/communs'
@@ -50,14 +50,15 @@ function Guichet() {
   const [vue, setVue] = useState(null) // { type: 'ticket' | 'client' | 'cadeau' | 'credite' | 'remettre', … }
   const id = commerce.merchantId
 
-  const recharger = useCallback(async () => setVentes(await ventesDe(id)), [id])
+  const achat = useRef(null) // même identifiant si on recommence après une coupure : jamais compté deux fois
+
+  const recharger = useCallback(async () => { setCaisse(await caisseDe(id)); setVentes(await ventesDe(id)) }, [id])
   const envoyer = useCallback(async () => {
     await envoyerVentes(id)
     await recharger()
   }, [id, recharger])
 
   useEffect(() => {
-    caisseDe(id).then(setCaisse)
     recharger()
     const essayer = () => envoyer().catch(() => {}) // la file reste intacte, on réessaie plus tard
     essayer()
@@ -68,7 +69,7 @@ function Guichet() {
 
   const attente = ventes.filter((v) => v.etat === 'A_ENVOYER').length
   const refus = ventes.filter((v) => v.etat === 'REFUSEE').length
-  const fini = () => { setVue(null); setMontant(0); recharger() }
+  const fini = () => { achat.current = null; setVue(null); setMontant(0); recharger() }
 
   const signerVente = async (client) => {
     if (!caisse) throw new Error(GERANTS.includes(commerce.role) ? 'Autorisez d’abord cet appareil à travailler sans réseau.' : 'Cet appareil n’est pas encore autorisé sans réseau. Demandez au gérant.')
@@ -90,12 +91,19 @@ function Guichet() {
   }
   const clientScanne = async ({ jeton }) => {
     try {
+      if (!caisse && enLigne) { // compte du caissier seul : le serveur enregistre la vente
+        achat.current ??= crypto.randomUUID()
+        const resultat = await appeler('POST', '/cashier/credits', { id: achat.current, amount: montant, client: jeton })
+        annoncer(null) // un ancien « Le réseau a coupé » contredirait la réussite
+        return setVue({ type: 'credite', vente: { etat: 'ENVOYEE', montant, resultat } })
+      }
       const vente = await signerVente(jeton)
       await envoyer().catch(() => {})
       const envoyee = (await ventesDe(id)).find((v) => v.n === vente.n && v.caisse === vente.caisse)
       setVue({ type: 'credite', vente: envoyee })
     } catch (e) {
-      annoncer(e.message)
+      if (e.code === 'TICKET_USED') achat.current = null // l'achat du client précédent avait bien été compté
+      annoncer(e.code === 'TICKET_USED' ? 'L’achat du client précédent était déjà compté. Scannez de nouveau ce client.' : horsReseau(e) ? 'Le réseau a coupé. Scannez de nouveau le client : l’achat ne sera compté qu’une fois.' : e.message)
       setVue(null)
     }
   }
@@ -138,7 +146,7 @@ function Guichet() {
       {attente + refus > 0 && <button type="button" className="panneau sable ligne" onClick={() => setVue(null) || document.getElementById('ventes').showModal()}><Icone nom="synchro" /><span className="large" style={{ textAlign: 'left' }}>{[attente && `${attente} vente${attente > 1 ? 's' : ''} à envoyer`, refus && `${refus} refusée${refus > 1 ? 's' : ''}`].filter(Boolean).join(', ')}</span><Icone nom="droite" /></button>}
       <dialog id="ventes" aria-label="Ventes gardées"><div className="pile"><div className="ligne entre"><h2>Ventes gardées</h2><form method="dialog"><button className="bouton second mini">Fermer</button></form></div><Ventes ventes={ventes} recharger={recharger} envoyer={envoyer} /></div></dialog>
       <div className="panneau centre"><p className="doux">Montant de l’achat</p><p className="chiffre" style={{ fontSize: 40 }} aria-live="polite">{fcfa(montant)}</p></div>
-      <Pave montant={montant} changer={setMontant} />
+      <Pave montant={montant} changer={(m) => { achat.current = null; setMontant(m) }} />
       <Bouton genre="accent" disabled={!montant} onClick={encaisser}><Icone nom="qr" />Afficher le code</Bouton>
       <div className="ligne plie">
         <button type="button" className="bouton second large" disabled={!montant} onClick={() => setVue({ type: 'client' })}><Icone nom="scanner" />Scanner le client</button>

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { appeler, horsReseau } from '../coeur/api'
-import { garderTicket, oublierTicket } from '../coeur/horsligne'
+import { garderTicket, reclamer } from '../coeur/horsligne'
 import { lireQr } from '../coeur/signature'
 import { useSession } from '../session'
 import { Gain, TicketGarde } from './Gain'
@@ -21,11 +20,9 @@ export default function Ticket() {
       window.history.replaceState(null, '', '/q')
       if (!moi) return aller('/connexion', { state: { retour: '/app' }, replace: true })
       try {
-        const gain = await appeler('POST', '/scan', { token: qr.jeton })
-        await oublierTicket(qr.jeton)
+        const gain = await reclamer(qr.jeton, moi.id)
         if (!parti) setEtat({ gain })
       } catch (erreur) {
-        if (!horsReseau(erreur)) await oublierTicket(qr.jeton)
         if (!parti) setEtat({ erreur })
       }
     }
@@ -38,7 +35,7 @@ export default function Ticket() {
     <main className="seul"><div>
       {!qr ? <div className="panneau pile"><h1>Ce code n’est pas un ticket Kado</h1><Link className="bouton" to="/ouvrir">Ouvrir Kado</Link></div>
         : etat?.gain ? <Gain gain={etat.gain} />
-          : horsReseau(etat?.erreur) ? <TicketGarde />
+          : etat?.erreur?.garde ? <TicketGarde />
             : etat?.erreur ? <div className="panneau pile"><h1>Ticket non ajouté</h1><p>{etat.erreur.message}</p><Link className="bouton" to="/app">Mes cartes</Link></div>
               : <p className="centre" role="status">Nous ajoutons votre ticket…</p>}
     </div></main>
