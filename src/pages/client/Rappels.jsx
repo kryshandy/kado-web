@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { appeler } from '../../coeur/api'
 import { abonner, desabonner, etatNotifications } from '../../coeur/notifications'
 import { maPosition } from '../../coeur/position'
-import { Bouton, Lecture, useLecture } from '../../interface/communs'
+import { Bouton, Choisir, Lecture, useLecture } from '../../interface/communs'
 import { jour } from '../../interface/formats'
 import { Icone } from '../../interface/icones'
 import { useSession } from '../../session'
@@ -70,8 +70,8 @@ export function Rappels() {
               <section className="panneau"><h2>Quand</h2>
                 <Bascule nom="Recevoir des rappels" aide="Un seul message, sur ce qui vous est le plus utile" actif={r.enabled} changer={(v) => changer({ enabled: v })} />
                 {r.enabled && <div className="pile-s" style={{ marginTop: 12 }}>
-                  <label className="champ">Fréquence<select value={r.frequency} onChange={(e) => changer({ frequency: e.target.value })}>{FREQUENCES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></label>
-                  {r.frequency !== 'DAILY' && <label className="champ">{r.frequency === 'MONTHLY' ? 'Le premier' : 'Le'}<select value={r.weekday} onChange={(e) => changer({ weekday: Number(e.target.value) })}>{JOURS.map((j, i) => <option key={j} value={i + 1}>{j}</option>)}</select></label>}
+                  <label className="champ">Fréquence<Choisir value={r.frequency} onChange={(e) => changer({ frequency: e.target.value })}>{FREQUENCES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</Choisir></label>
+                  {r.frequency !== 'DAILY' && <label className="champ">{r.frequency === 'MONTHLY' ? 'Le premier' : 'Le'}<Choisir value={r.weekday} onChange={(e) => changer({ weekday: Number(e.target.value) })}>{JOURS.map((j, i) => <option key={j} value={i + 1}>{j}</option>)}</Choisir></label>}
                   <label className="champ">Heure<input key={r.time} type="time" min="08:00" max="20:00" defaultValue={r.time} onBlur={(e) => e.target.value && e.target.value !== r.time && changer({ time: e.target.value })} /><small>Entre 8 h et 20 h. La nuit, Kado se tait.</small></label>
                   <Bascule nom="Cadeaux qui expirent" aide="7 jours avant, puis la veille" actif={r.gifts} changer={(v) => changer({ gifts: v })} />
                 </div>}

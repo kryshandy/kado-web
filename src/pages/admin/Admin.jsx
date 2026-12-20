@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
 import { appeler } from '../../coeur/api'
 import { CleApi, ClesApi } from '../../interface/ClesApi'
-import { Bouton, Champ, Chiffre, Etiquette, Fenetre, Formulaire, Lecture, Liste, Motif, Page, Tableau, useLecture } from '../../interface/communs'
+import { Bouton, Champ, Chiffre, Choisir, Etiquette, Fenetre, Formulaire, Lecture, Liste, Motif, Page, Tableau, useLecture } from '../../interface/communs'
 import { Coque } from '../../interface/Coque'
 import { ETATS, OFFRES, fcfa, jour, nombre, quand } from '../../interface/formats'
 import { Icone } from '../../interface/icones'
@@ -96,7 +96,7 @@ function Commerces() {
     <Page titre="Commerces">
       <div className="deux">
         <Formulaire libelle="Chercher" genre="second mini" envoyer={({ q }) => setTexte(q)}><Champ nom="q" libelle="Nom du commerce" type="search" /></Formulaire>
-        <label className="champ" style={{ alignSelf: 'start' }}>État<select value={etat} onChange={(e) => setEtat(e.target.value)}><option value="">Tous</option>{Object.entries(ETATS).map(([v, [t]]) => <option key={v} value={v}>{t}</option>)}</select></label>
+        <label className="champ" style={{ alignSelf: 'start' }}>État<Choisir value={etat} onChange={(e) => setEtat(e.target.value)}><option value="">Tous</option>{Object.entries(ETATS).map(([v, [t]]) => <option key={v} value={v}>{t}</option>)}</Choisir></label>
       </div>
       <Pagine key={chemin} chemin={chemin}>{(liste, recharger) => (
         <>

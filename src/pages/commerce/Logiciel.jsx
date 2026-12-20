@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { appeler } from '../../coeur/api'
 import { lireTableau, versVentes } from '../../coeur/fichier'
-import { Bouton, Champ, Lecture, Page, Qr, Tableau, useLecture } from '../../interface/communs'
+import { Bouton, Champ, Choisir, Lecture, Page, Qr, Tableau, useLecture } from '../../interface/communs'
 import { CleApi, ClesApi } from '../../interface/ClesApi'
 import { useSession } from '../../session'
 
@@ -50,10 +50,10 @@ function Import({ magasins }) {
     for (let i = 0; i < ventes.length; i += 500) tout.push(...(await appeler('POST', '/merchant/sales/import', { storeId: magasin, sales: ventes.slice(i, i + 500) })).results)
     setResultats(tout)
   }
-  const colonne = (cle, nom, vide) => <label className="champ">{nom}<select value={choix[cle]} onChange={(e) => setChoix({ ...choix, [cle]: e.target.value === '' ? '' : Number(e.target.value) })}>{vide && <option value="">{vide}</option>}{fichier.entetes.map((c, i) => <option key={i} value={i}>{c || `Colonne ${i + 1}`}</option>)}</select></label>
+  const colonne = (cle, nom, vide) => <label className="champ">{nom}<Choisir value={choix[cle]} onChange={(e) => setChoix({ ...choix, [cle]: e.target.value === '' ? '' : Number(e.target.value) })}>{vide && <option value="">{vide}</option>}{fichier.entetes.map((c, i) => <option key={i} value={i}>{c || `Colonne ${i + 1}`}</option>)}</Choisir></label>
   return (
     <div className="panneau pile"><h3>Envoyer le fichier des ventes</h3>
-      {magasins.length > 1 && <label className="champ">Magasin<select value={magasin} onChange={(e) => setMagasin(e.target.value)}>{magasins.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+      {magasins.length > 1 && <label className="champ">Magasin<Choisir value={magasin} onChange={(e) => setMagasin(e.target.value)}>{magasins.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Choisir></label>}
       <Champ libelle="Fichier CSV exporté de votre logiciel" type="file" accept=".csv,.txt,text/csv" onChange={ouvrir} aide="Trois jours d’ancienneté au plus. Renvoyer le même fichier ne crée pas de doublon." />
       {fichier && <><p>{fichier.lignes.length} lignes lues. Indiquez les colonnes :</p><div className="deux">{colonne('reference', 'Numéro du ticket')}{colonne('amount', 'Montant total')}{colonne('occurredAt', 'Date et heure', 'Aujourd’hui')}</div><Bouton onClick={envoyer}>Envoyer à Kado</Bouton></>}
       {resultats && <Tableau colonnes={['Ticket', 'Résultat']} lignes={resultats.map((r, i) => ({ cle: i, cellules: [r.reference, r.message ?? ETATS[r.status]] }))} />}

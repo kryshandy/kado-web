@@ -38,7 +38,7 @@ export function FicheMagasin({ magasin, fermer, enregistre }) {
             <div className="ligne plie"><a className="bouton second mini" href={`https://www.google.com/maps/search/?api=1&query=${point.join(',')}`} target="_blank" rel="noreferrer">Vérifier sur la carte</a><button type="button" className="bouton second mini" onClick={() => setPoint(null)}>Retirer</button></div></div>
             : <p className="petit doux">Sans position, vos clients ne vous trouvent pas dans « Autour de moi » et ne sont pas prévenus en passant.</p>}
           <div><Bouton genre="second" onClick={ici}><Icone nom="repere" />Je suis dans le magasin</Bouton></div>
-          <label className="champ">Ou collez une position<input placeholder="3.871, 11.541 ou un lien Google Maps" onChange={coller} /></label>
+          <label className="champ">Ou collez une position ou un lien Google Maps<input placeholder="3.871, 11.541" onChange={coller} /></label>
           {erreur && <p className="erreur" role="alert">{erreur}</p>}
         </div>
       </Formulaire>

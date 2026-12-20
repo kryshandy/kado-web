@@ -145,7 +145,7 @@ function Guichet() {
       {commerce.status !== 'ACTIVE' && <p className="panneau sable">{commerce.status === 'PENDING' ? 'Kado vérifie encore votre dossier. Vous pourrez donner des points après l’accord.' : 'Ce commerce ne peut pas donner de points pour le moment.'}</p>}
       {attente + refus > 0 && <button type="button" className="panneau sable ligne" onClick={() => setVue(null) || document.getElementById('ventes').showModal()}><Icone nom="synchro" /><span className="large" style={{ textAlign: 'left' }}>{[attente && `${attente} vente${attente > 1 ? 's' : ''} à envoyer`, refus && `${refus} refusée${refus > 1 ? 's' : ''}`].filter(Boolean).join(', ')}</span><Icone nom="droite" /></button>}
       <dialog id="ventes" aria-label="Ventes gardées"><div className="pile"><div className="ligne entre"><h2>Ventes gardées</h2><form method="dialog"><button className="bouton second mini">Fermer</button></form></div><Ventes ventes={ventes} recharger={recharger} envoyer={envoyer} /></div></dialog>
-      <div className="panneau centre"><p className="doux">Montant de l’achat</p><p className="chiffre" style={{ fontSize: 40 }} aria-live="polite">{fcfa(montant)}</p></div>
+      <div className="panneau centre ajuste"><p className="doux">Montant de l’achat</p><p className="chiffre" style={{ '--n': fcfa(montant).length }} aria-live="polite">{fcfa(montant)}</p></div>
       <Pave montant={montant} changer={(m) => { achat.current = null; setMontant(m) }} />
       <Bouton genre="accent" disabled={!montant} onClick={encaisser}><Icone nom="qr" />Afficher le code</Bouton>
       <div className="ligne plie">

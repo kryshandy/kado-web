@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { horsReseau, lireAvecCopie } from '../coeur/api'
 import { useSession } from '../session'
@@ -95,8 +95,16 @@ export function Formulaire({ envoyer, children, libelle, genre = 'plein' }) {
 export const Champ = ({ nom, libelle, aide, children, ...reste }) => (
   <label className="champ">{libelle}{children ?? <input name={nom} {...reste} />}{aide && <small>{aide}</small>}</label>
 )
+/** Liste de choix dont le texte passe à la ligne : un <select> seul coupe les noms longs. */
+export function Choisir({ children, onChange, ...reste }) {
+  const ref = useRef(null)
+  const [texte, setTexte] = useState('')
+  const relire = () => setTexte(ref.current.selectedOptions[0]?.text ?? '')
+  useLayoutEffect(relire) // après chaque rendu : la valeur ou les options peuvent venir d'ailleurs
+  return <span className="choisir"><span aria-hidden="true">{texte}</span><select ref={ref} onChange={(e) => { onChange?.(e); relire() }} {...reste}>{children}</select></span>
+}
 export const Liste = ({ nom, libelle, options, ...reste }) => (
-  <Champ libelle={libelle}><select name={nom} {...reste}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></Champ>
+  <Champ libelle={libelle}><Choisir name={nom} {...reste}>{options.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</Choisir></Champ>
 )
 
 export function Fenetre({ titre, fermer, children }) {
@@ -136,9 +144,10 @@ export function Tableau({ colonnes, lignes, vide = 'Rien pour le moment.' }) {
   if (!lignes.length) return <p className="panneau doux">{vide}</p>
   return (
     <div className="panneau tableau" tabIndex={0} role="region" aria-label={colonnes[0]}>
-      <table>
-        <thead><tr>{colonnes.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>
-        <tbody>{lignes.map(({ cle, cellules }) => <tr key={cle}>{cellules.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
+      {/* Les rôles restent écrits : en fiches, le CSS retire au tableau son sens pour les lecteurs d'écran. */}
+      <table role="table">
+        <thead role="rowgroup"><tr role="row">{colonnes.map((c, i) => <th key={i} role="columnheader" scope="col">{c}</th>)}</tr></thead>
+        <tbody role="rowgroup">{lignes.map(({ cle, cellules }) => <tr key={cle} role="row">{cellules.map((c, i) => <td key={i} role="cell" data-nom={colonnes[i]}>{c}</td>)}</tr>)}</tbody>
       </table>
     </div>
   )

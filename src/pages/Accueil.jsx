@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { phrase, simuler } from '../coeur/regles'
 import { fcfa, unites } from '../interface/formats'
 import { Carte } from '../interface/Carte'
+import { Choisir } from '../interface/communs'
 import { Icone, Ruban } from '../interface/icones'
 import { espaceDe, useSession } from '../session'
 
@@ -25,9 +26,9 @@ function RegleVivante() {
       <div className="pile">
         <h2 style={{ color: 'var(--vert)' }}>Votre règle tient en une phrase</h2>
         <p className="phrase">
-          Après <select aria-label="Nombre d’achats" value={fois} onChange={choisir(setFois)}>{[3, 5, 8, 10].map((n) => <option key={n} value={n}>{n} achats</option>)}</select> d’au
-          moins <select aria-label="Montant minimum" value={minimum} onChange={choisir(setMinimum)}>{[1000, 2000, 5000, 12500].map((n) => <option key={n} value={n}>{fcfa(n)}</option>)}</select> le client
-          reçoit <select aria-label="Cadeau" value={cadeau} onChange={choisir(setCadeau)}>{CADEAUX.map((c, i) => <option key={c[2]} value={i}>{c[2]}</option>)}</select>
+          Après <Choisir aria-label="Nombre d’achats" value={fois} onChange={choisir(setFois)}>{[3, 5, 8, 10].map((n) => <option key={n} value={n}>{n} achats</option>)}</Choisir> d’au
+          moins <Choisir aria-label="Montant minimum" value={minimum} onChange={choisir(setMinimum)}>{[1000, 2000, 5000, 12500].map((n) => <option key={n} value={n}>{fcfa(n)}</option>)}</Choisir> le client
+          reçoit <Choisir aria-label="Cadeau" value={cadeau} onChange={choisir(setCadeau)}>{CADEAUX.map((c, i) => <option key={c[2]} value={i}>{c[2]}</option>)}</Choisir>
         </p>
         <p className="doux">Touchez un mot pour le changer. La règle est la vôtre, et vous la modifiez quand vous voulez.</p>
       </div>
@@ -56,9 +57,9 @@ export default function Accueil() {
             <p style={{ fontSize: 18, maxWidth: '44ch' }}>Vous choisissez la règle et le cadeau. Ils scannent un code après l’achat. Aucun matériel à acheter, un téléphone suffit.</p>
             <div className="ligne plie"><Link className="bouton accent" to="/inscrire">Inscrire mon commerce</Link><Link className="bouton clair" to="/app">Je suis client</Link></div>
           </div>
-          <div className="pile-cartes" style={{ gridTemplateColumns: '1fr', gap: 0 }} aria-hidden="true">
+          <div className="empilees" aria-hidden="true">
             <Carte commerce={{ name: 'Jus Baobab', color: '#B8480F' }} programme={{ text: '100 points = un jus offert', unit: 'POINTS', value: 40, next: 100 }} />
-            <div style={{ marginTop: -76 }}><Carte commerce={{ name: 'Salon Élégance', color: '#7A2E5D' }} programme={{ text: 'Après 3 coiffures, la suivante est offerte', unit: 'STAMPS', value: 2, next: 3 }} /></div>
+            <Carte commerce={{ name: 'Salon Élégance', color: '#7A2E5D' }} programme={{ text: 'Après 3 coiffures, la suivante est offerte', unit: 'STAMPS', value: 2, next: 3 }} />
           </div>
         </section>
       </div>

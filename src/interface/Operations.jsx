@@ -31,7 +31,7 @@ export function Operations({ base, peutCorriger, avecCommerce }) {
           cellules: [
             quand(t.occurredAt), ...(avecCommerce ? [t.merchant] : []), `n° ${t.clientNumber}`, <b key="m">{fcfa(t.amount)}</b>,
             t.gains.map((g) => unites(g.value, g.unit)).join(', ') || 'aucun', t.cashier ? `matricule ${t.cashier}` : '',
-            t.kind === 'REVERSAL' ? <Etiquette>Annulation{t.reason && ` : ${t.reason}`}</Etiquette> : t.reversed ? <Etiquette>Annulé</Etiquette> : <Etiquette genre="ok">{t.offline ? 'Crédité, hors ligne' : 'Crédité'}</Etiquette>,
+            t.kind === 'REVERSAL' ? <Etiquette genre="longue">Annulation{t.reason && ` : ${t.reason}`}</Etiquette> : t.reversed ? <Etiquette>Annulé</Etiquette> : <Etiquette genre="ok">{t.offline ? 'Crédité, hors ligne' : 'Crédité'}</Etiquette>,
             peutCorriger && t.kind === 'GAIN' && !t.reversed && <button type="button" className="bouton second mini" onClick={() => setCible(t)}>Annuler</button>,
           ],
         }))} vide="Aucun achat pour le moment." />

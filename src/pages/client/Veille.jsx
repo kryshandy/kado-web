@@ -58,7 +58,7 @@ export function Veille() {
 
   if (!proche) return null
   return (
-    <div className="panneau menthe ligne" role="status" style={{ marginBottom: 16 }}><Icone nom="repere" />
+    <div className="panneau menthe ligne plie" role="status" style={{ marginBottom: 16 }}><Icone nom="repere" />
       <Link className="large" style={{ color: 'inherit', textDecoration: 'none' }} to={`/app/cartes/${proche.carte.merchant.id}`} onClick={() => setProche(null)}><b>{proche.message.title}</b><br />{proche.message.body} À {ecrireDistance(proche.magasin.metres)}.</Link>
       <button type="button" className="bouton second mini" onClick={() => setProche(null)}>Fermer</button>
     </div>

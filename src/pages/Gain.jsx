@@ -9,7 +9,7 @@ export function Gain({ gain, recommencer }) {
   return (
     <div className="pile">
       <div className="gagne pile centre" role="status">
-        {premier ? <p className="plus">+{nombre(premier.gained)}</p> : <h1>Achat enregistré</h1>}
+        {premier ? <p className="plus" style={{ '--n': nombre(premier.gained).length + 1 }}>+{nombre(premier.gained)}</p> : <h1>Achat enregistré</h1>}
         <h2>{premier ? `${{ STAMPS: premier.gained > 1 ? 'tampons' : 'tampon', POINTS: 'points', CUMULATIVE_AMOUNT: 'FCFA comptés' }[premier.unit]} ${chez(merchant.name)}` : 'Cet achat n’atteint pas la règle de ce commerce.'}</h2>
         <p>Achat de {fcfa(amount)}, {quand(occurredAt)}{replayed ? '. Déjà compté : vous n’avez rien perdu.' : ''}</p>
       </div>

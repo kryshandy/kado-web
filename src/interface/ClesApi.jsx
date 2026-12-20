@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { appeler } from '../coeur/api'
 import { useSession } from '../session'
-import { Bouton, Champ, Etiquette, Fenetre, Formulaire, Lecture, Motif, Tableau, useLecture } from './communs'
+import { Bouton, Champ, Choisir, Etiquette, Fenetre, Formulaire, Lecture, Motif, Tableau, useLecture } from './communs'
 import { quand } from './formats'
 
 export function ClesApi({ base, avecCommerce, peutBloquer = true }) {
@@ -33,8 +33,8 @@ export function CleApi({ base, commerces, magasins, fermer }) {
         <Bouton onClick={async () => { await navigator.clipboard.writeText(secret); annoncer('Clé copiée.') }}>Copier</Bouton>
       </> : (
         <Formulaire libelle="Créer la clé" envoyer={async (c) => setSecret((await appeler('POST', base, c)).secret)}>
-          <Champ libelle="Magasin"><select name="storeId" required>{choix.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select></Champ>
-          <Champ nom="label" libelle="Nom de la clé" placeholder="Logiciel de caisse, Essos" required minLength={2} maxLength={60} />
+          <Champ libelle="Magasin"><Choisir name="storeId" required>{choix.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</Choisir></Champ>
+          <Champ nom="label" libelle="Nom de la clé" placeholder="Caisse, Essos" required minLength={2} maxLength={60} />
         </Formulaire>
       )}
     </Fenetre>
