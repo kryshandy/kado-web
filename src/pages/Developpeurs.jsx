@@ -105,7 +105,7 @@ const ERREURS = [
 ]
 
 const Code = ({ children }) => <pre className="code" tabIndex={0}><code>{children}</code></pre>
-const Tableau = ({ colonnes, lignes }) => <div className="panneau tableau"><table><thead><tr>{colonnes.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{lignes.map((l) => <tr key={l[0]}>{l.map((c, i) => <td key={i} style={{ textAlign: 'left' }}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table></div>
+const Tableau = ({ colonnes, lignes }) => <div className="panneau tableau" tabIndex={0} role="region" aria-label={colonnes[0]}><table><thead><tr>{colonnes.map((c) => <th key={c}>{c}</th>)}</tr></thead><tbody>{lignes.map((l) => <tr key={l[0]}>{l.map((c, i) => <td key={i} style={{ textAlign: 'left' }}>{i ? c : <b>{c}</b>}</td>)}</tr>)}</tbody></table></div>
 
 export default function Developpeurs() {
   const [langage, setLangage] = useState('cURL')

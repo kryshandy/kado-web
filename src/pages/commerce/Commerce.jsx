@@ -54,9 +54,9 @@ function Tableau30() {
         <Page titre={part === null ? 'Bienvenue' : `${part} % de vos clients sont revenus`} sous="Sur les 30 derniers jours" action={<Link className="bouton accent" to="/caisse">Ouvrir la caisse</Link>}>
           {commerce.status === 'PENDING' && <p className="panneau sable">Kado vérifie votre dossier. En attendant, <Link to="/commerce/regles">préparez votre règle de fidélité</Link>.</p>}
           <div className="panneau chiffres">
-            <Chiffre nom="Clients actifs" valeur={nombre(s.activeClients)} aide={`${nombre(s.clients)} cartes au total`} />
+            <Chiffre nom="Clients actifs" valeur={nombre(s.activeClients)} aide={`${nombre(s.clients)} carte${s.clients > 1 ? 's' : ''} au total`} />
             <Chiffre nom="Achats" valeur={nombre(s.purchases)} aide={fcfa(s.revenue)} />
-            <Chiffre nom="Cadeaux utilisés" valeur={nombre(s.rewardsUsed)} aide={`sur ${nombre(s.rewardsUnlocked)} débloqués`} />
+            <Chiffre nom="Cadeaux utilisés" valeur={nombre(s.rewardsUsed)} aide={`sur ${nombre(s.rewardsUnlocked)} débloqué${s.rewardsUnlocked > 1 ? 's' : ''}`} />
             <Chiffre nom="À relancer" valeur={nombre(s.absentClients)} aide="absents depuis 30 jours" />
           </div>
           <section className="panneau pile"><h2>Achats par jour</h2>

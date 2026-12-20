@@ -34,7 +34,7 @@ export function FicheMagasin({ magasin, fermer, enregistre }) {
         <Champ nom="name" libelle="Nom" placeholder="Bastos" required maxLength={100} defaultValue={magasin?.name} />
         <Champ nom="address" libelle="Adresse ou repère" maxLength={200} defaultValue={magasin?.address} />
         <div className="pile-s"><b>Position</b>
-          {point ? <div className="panneau menthe pile-s"><p className="ligne"><Icone nom="repere" />{point[0]}, {point[1]}</p>{precision && <p className="petit">À {precision} m près.{precision > 100 && ' Réessayez dehors pour être plus précis.'}</p>}
+          {point ? <div className="panneau menthe pile-s"><p className="ligne"><Icone nom="repere" />{point[0]}, {point[1]}</p>{precision !== null && <p className="petit">À {precision} m près.{precision > 100 && ' Réessayez dehors pour être plus précis.'}</p>}
             <div className="ligne plie"><a className="bouton second mini" href={`https://www.google.com/maps/search/?api=1&query=${point.join(',')}`} target="_blank" rel="noreferrer">Vérifier sur la carte</a><button type="button" className="bouton second mini" onClick={() => setPoint(null)}>Retirer</button></div></div>
             : <p className="petit doux">Sans position, vos clients ne vous trouvent pas dans « Autour de moi » et ne sont pas prévenus en passant.</p>}
           <div><Bouton genre="second" onClick={ici}><Icone nom="repere" />Je suis dans le magasin</Bouton></div>
