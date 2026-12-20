@@ -6,7 +6,7 @@ import { Icone } from './icones'
 
 /** En-tête, changement d'espace et menu, communs à tous les espaces connectés. */
 export function Coque({ espace, liens, genre = '', children }) {
-  const { moi, enLigne, commerce, choisirCommerce } = useSession()
+  const { moi, enLigne, commerce, choisirCommerce, quitter, annoncer } = useSession()
   const aller = useNavigate()
   const espaces = [['/app', 'Mes cartes'], ...moi.jobs.map((j) => [j.merchantId, j.merchant]), ...(moi.adminRole ? [['/admin', 'Équipe Kado']] : [])]
   const changer = ({ target: { value } }) => {
@@ -20,12 +20,13 @@ export function Coque({ espace, liens, genre = '', children }) {
       <header className="entete">
         <img src="/kado-logo.svg" alt="Kado" width="104" height="28" />
         <div className="ligne">
-          {!enLigne && <Etiquette genre="attention"><Icone nom="horsligne" taille={18} />Sans réseau</Etiquette>}
+          {!enLigne && <Etiquette genre="attention"><Icone nom="horsligne" taille={18} /><span className="texte-reseau">Sans réseau</span></Etiquette>}
           {espaces.length > 1 && (
             <label><span className="sr">Espace</span>
               <select value={['caisse', 'commerce'].includes(espace) ? commerce?.merchantId : `/${espace}`} onChange={changer}>{espaces.map(([v, t]) => <option key={v} value={v}>{t}</option>)}</select>
             </label>
           )}
+          {espace !== 'app' && <button type="button" className="rond" aria-label="Me déconnecter" title="Me déconnecter" onClick={() => quitter(espace === 'admin' ? '/equipe' : '/ouvrir').catch((e) => annoncer(e.message))}><Icone nom="sortir" /></button>}
         </div>
       </header>
       {liens && (

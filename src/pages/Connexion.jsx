@@ -4,35 +4,50 @@ import { appeler } from '../coeur/api'
 import { Champ, Formulaire } from '../interface/communs'
 import { espaceDe, useSession } from '../session'
 
-export default function Connexion() {
+const CLIENT = {
+  titre: 'Votre numéro de téléphone', aide: 'Nous vous envoyons un code par SMS. Pas de mot de passe à retenir.', demander: (d) => appeler('POST', '/auth/code', d), entrer: (d) => appeler('POST', '/auth/login', d), champ: 'phone',
+  recu: 'Entrez le code reçu par SMS', envoye: (t) => `Envoyé au ${t}.`, modifier: 'Modifier le numéro',
+  note: <>En continuant, vous créez un compte si vous n’en avez pas. Les boutiques ne voient ni votre nom ni votre numéro, sauf si vous le décidez.</>,
+  saisie: { libelle: 'Numéro', type: 'tel', autoComplete: 'tel-national', inputMode: 'tel', placeholder: '6 91 23 45 67' },
+}
+const EQUIPE = {
+  titre: 'Espace de l’équipe Kado', aide: 'Nous vous envoyons un code à votre adresse e-mail.', demander: (d) => appeler('POST', '/auth/team/code', d), entrer: (d) => appeler('POST', '/auth/team/login', d), champ: 'email',
+  recu: 'Entrez le code reçu par e-mail', envoye: (a) => `Si ${a} appartient à l’équipe, le code arrive dans la minute. Regardez aussi les courriers indésirables.`, modifier: 'Modifier l’adresse',
+  note: <>Réservé à l’équipe Kado. La session se ferme au bout de 12 heures. Vous êtes client ou commerçant ? <a href="/connexion">Entrez avec votre numéro</a>.</>,
+  saisie: { libelle: 'Adresse e-mail', type: 'email', autoComplete: 'email' },
+}
+
+export default function Connexion({ equipe }) {
   const { moi, connecter } = useSession()
   const { state } = useLocation()
   const aller = useNavigate()
-  const [telephone, setTelephone] = useState(null)
-  if (moi && !telephone) return <Navigate to={state?.retour ?? espaceDe(moi)} replace />
+  const [destinataire, setDestinataire] = useState(null)
+  const t = equipe ? EQUIPE : CLIENT
+  // Un membre de l'équipe déjà entré avec son numéro doit encore prouver son adresse.
+  if (moi && !destinataire && (!equipe || moi.adminRole)) return <Navigate to={state?.retour ?? espaceDe(moi)} replace />
 
   return (
     <main className="seul">
       <div className="pile">
         <a href="/"><img src="/kado-logo.svg" alt="Kado, accueil" width="130" height="35" /></a>
-        {!telephone ? (
+        {!destinataire ? (
           <>
-            <div className="pile-s"><h1>Votre numéro de téléphone</h1><p className="doux">Nous vous envoyons un code par SMS. Pas de mot de passe à retenir.</p></div>
-            <Formulaire key="numero" libelle="Recevoir le code" envoyer={async ({ phone }) => { await appeler('POST', '/auth/code', { phone }); setTelephone(phone) }}>
-              <Champ nom="phone" libelle="Numéro" type="tel" autoComplete="tel-national" inputMode="tel" placeholder="6 91 23 45 67" required autoFocus />
+            <div className="pile-s"><h1>{t.titre}</h1><p className="doux">{t.aide}</p></div>
+            <Formulaire key="adresse" libelle="Recevoir le code" envoyer={async (saisi) => { await t.demander(saisi); setDestinataire(saisi[t.champ]) }}>
+              <Champ key={t.champ} nom={t.champ} {...t.saisie} required autoFocus />
             </Formulaire>
-            <p className="petit doux">En continuant, vous créez un compte si vous n’en avez pas. Les boutiques ne voient ni votre nom ni votre numéro, sauf si vous le décidez.</p>
+            <p className="petit doux">{t.note}</p>
           </>
         ) : (
           <>
-            <div className="pile-s"><h1>Entrez le code reçu par SMS</h1><p className="doux">Envoyé au {telephone}.</p></div>
+            <div className="pile-s"><h1>{t.recu}</h1><p className="doux">{t.envoye(destinataire)}</p></div>
             <Formulaire key="code" libelle="Me connecter" envoyer={async ({ code }) => {
-              const { profil } = await connecter(telephone, code)
+              const { profil } = await connecter(await t.entrer({ [t.champ]: destinataire, code }))
               aller(state?.retour ?? espaceDe(profil), { replace: true })
             }}>
               <Champ nom="code" libelle="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus />
             </Formulaire>
-            <button type="button" className="bouton second" onClick={() => setTelephone(null)}>Modifier le numéro</button>
+            <button type="button" className="bouton second" onClick={() => setDestinataire(null)}>{t.modifier}</button>
           </>
         )}
       </div>

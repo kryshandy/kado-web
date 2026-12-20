@@ -113,7 +113,7 @@ export function Profil() {
                 {d.id === ici ? <Etiquette genre="ok">Celui-ci</Etiquette> : <Bouton genre="danger mini" onClick={async () => { await appeler('POST', `/me/devices/${d.id}/revoke`); await appareils.recharger() }}>Bloquer</Bouton>}</div>
             ))}</Lecture>
           </section>
-          <section className="panneau pile-s"><Bouton genre="second" onClick={exporter}><Icone nom="telecharger" />Récupérer mes données</Bouton><Bouton genre="second" onClick={quitter}>Me déconnecter</Bouton><button type="button" className="bouton danger" onClick={() => setSuppression(true)}>Supprimer mon compte</button></section>
+          <section className="panneau pile-s"><Bouton genre="second" onClick={exporter}><Icone nom="telecharger" />Récupérer mes données</Bouton><Bouton genre="second" onClick={() => quitter()}>Me déconnecter</Bouton><button type="button" className="bouton danger" onClick={() => setSuppression(true)}>Supprimer mon compte</button></section>
         </div>
       </div>
       {suppression && <Fenetre titre="Supprimer mon compte ?" fermer={() => setSuppression(false)}>

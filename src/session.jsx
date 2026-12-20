@@ -25,7 +25,7 @@ export function Session({ children }) {
   const commerce = moi?.jobs.find((j) => j.merchantId === choisi) ?? moi?.jobs[0] ?? null
   definirCommerce(commerce?.merchantId)
 
-  const annoncer = useCallback((texte, action) => setAnnonce({ texte, action, cle: Date.now() }), [])
+  const annoncer = useCallback((texte, action) => setAnnonce(texte ? { texte, action, cle: Date.now() } : null), [])
   const oublier = useCallback(async () => {
     await desabonner({ prevenir: false })
     await nettoyer()
@@ -44,6 +44,7 @@ export function Session({ children }) {
     }
     await preparerTelephone(profil.id)
     const bilans = await envoyerTickets(profil.id)
+    if (bilans.length) window.dispatchEvent(new Event('cartes')) // les écrans ouverts relisent les cartes
     const gagnes = bilans.filter((b) => b.gain).length
     if (gagnes) annoncer(gagnes > 1 ? `${gagnes} tickets gardés ont été ajoutés à vos cartes.` : `Votre ticket de ${bilans.find((b) => b.gain).gain.merchant.name} est ajouté.`)
     else if (bilans.length) annoncer(bilans[0].erreur.message)
@@ -80,13 +81,12 @@ export function Session({ children }) {
   const valeur = useMemo(() => ({
     moi, enLigne, commerce, annoncer, actualiser, oublier,
     choisirCommerce: (id) => { localStorage.setItem('commerce', id); definirCommerce(id); setChoisi(id) },
-    connecter: async (telephone, code) => {
-      const { access, isNew } = await appeler('POST', '/auth/login', { phone: telephone, code })
+    connecter: async ({ access, isNew }) => {
       definirAcces(access)
       return { profil: await actualiser(), nouveau: isNew }
     },
     // Page rechargée : rien de ce compte ne reste en mémoire, et le suivant arrive dans son propre espace.
-    quitter: async () => { await desabonner({ prevenir: true }); await appeler('POST', '/auth/logout', {}); await nettoyer(); window.location.replace('/ouvrir') },
+    quitter: async (vers = '/ouvrir') => { await desabonner({ prevenir: true }); await appeler('POST', '/auth/logout', {}); await nettoyer(); window.location.replace(vers) },
   }), [moi, enLigne, commerce, annoncer, actualiser, oublier])
 
   return (

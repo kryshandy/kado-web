@@ -131,7 +131,7 @@ function Clients() {
         <section className="panneau"><Formulaire libelle="Chercher" envoyer={chercher}><Champ nom="phone" libelle="Numéro du client" type="tel" placeholder="6 91 23 45 67" required /><Champ nom="reason" libelle="Motif" placeholder="A perdu son téléphone" required minLength={10} maxLength={200} /></Formulaire></section>
         {client && <section className="panneau pile">
           <div className="ligne entre"><div><h2>{client.name}</h2><p className="petit doux">Inscrit le {jour(client.createdAt)}</p></div><Etiquette genre={client.isActive ? 'ok' : 'non'}>{client.isActive ? 'Actif' : 'Bloqué'}</Etiquette></div>
-          <p>{client.cards} cartes, {client.rewards} cadeaux à utiliser.</p>
+          <p>{client.cards} carte{client.cards > 1 && 's'}, {client.rewards} cadeau{client.rewards > 1 && 'x'} à utiliser.</p>
           <div><h3>Appareils</h3>{client.devices.map((d) => <div key={d.id} className="rangee"><span className="large">{d.label}<br /><span className="petit doux">{jour(d.createdAt)}</span></span>{d.revokedAt ? <Etiquette>Bloqué</Etiquette> : <button type="button" className="bouton danger mini" onClick={() => setAction({ titre: `Bloquer ${d.label} ?`, effet: 'Toutes les sessions du client sont fermées. Il se reconnecte avec un code, sans perdre ses points.', chemin: `/admin/devices/${d.id}/revoke` })}>Bloquer</button>}</div>)}</div>
           <button type="button" className="bouton danger" onClick={() => setAction({ titre: client.isActive ? 'Bloquer ce compte ?' : 'Débloquer ce compte ?', effet: 'Les points sont gardés dans tous les cas.', chemin: `/admin/clients/${client.id}/status`, corps: { isActive: !client.isActive } })}>{client.isActive ? 'Bloquer le compte' : 'Débloquer le compte'}</button>
         </section>}
@@ -195,10 +195,10 @@ function Equipe() {
   const { annoncer } = useSession()
   return (
     <Page titre="Équipe et rôles" sous="Chacun a ce qu’il lui faut, et rien de plus.">
-      <Lecture de={equipe}>{({ members }) => <Tableau colonnes={['Nom', 'Numéro', 'Rôle']} lignes={members.map((m) => ({ cle: m.id, cellules: [<b key="n">{m.name}</b>, m.phone, NOMS[m.role]] }))} />}</Lecture>
-      <section className="panneau pile" style={{ maxWidth: 520 }}><h2>Donner ou retirer un rôle</h2><p className="doux">La personne doit déjà avoir un compte Kado. Vous ne pouvez pas changer votre propre rôle.</p>
-        <Formulaire libelle="Enregistrer" envoyer={async (c) => { await appeler('POST', '/admin/team', c); annoncer('Rôle enregistré.'); await equipe.recharger() }}>
-          <Champ nom="phone" libelle="Numéro" type="tel" required /><Liste nom="role" libelle="Rôle" options={[...Object.entries(NOMS).reverse(), ['', 'Aucun : retirer l’accès']]} /><Champ nom="reason" libelle="Motif" required minLength={10} maxLength={200} />
+      <Lecture de={equipe}>{({ members }) => <Tableau colonnes={['Nom', 'Adresse e-mail', 'Numéro', 'Rôle']} lignes={members.map((m) => ({ cle: m.id, cellules: [<b key="n">{m.name}</b>, m.email ?? 'À ajouter', m.phone, NOMS[m.role]] }))} />}</Lecture>
+      <section className="panneau pile" style={{ maxWidth: 520 }}><h2>Donner ou retirer un rôle</h2><p className="doux">La personne doit déjà avoir un compte Kado. Elle entrera ensuite par la page /equipe, avec un code envoyé à son adresse. Vous ne pouvez pas changer votre propre rôle.</p>
+        <Formulaire libelle="Enregistrer" envoyer={async ({ email, ...c }) => { await appeler('POST', '/admin/team', email ? { ...c, email } : c); annoncer('Rôle enregistré.'); await equipe.recharger() }}>
+          <Champ nom="phone" libelle="Numéro" type="tel" required /><Champ nom="email" libelle="Adresse e-mail" type="email" aide="Obligatoire pour un nouveau membre. Changer l’adresse ferme ses sessions ouvertes." /><Liste nom="role" libelle="Rôle" options={[...Object.entries(NOMS).reverse(), ['', 'Aucun : retirer l’accès']]} /><Champ nom="reason" libelle="Motif" required minLength={10} maxLength={200} />
         </Formulaire>
       </section>
     </Page>
@@ -207,7 +207,7 @@ function Equipe() {
 
 const ACTIONS = {
   TICKET_CREDITED: 'Ticket crédité', REWARD_USED: 'Cadeau utilisé', PURCHASE_REVERSED: 'Achat annulé', MERCHANT_STATUS: 'État d’un commerce', PLAN_CHANGED: 'Offre changée', DEVICE_REVOKED: 'Appareil bloqué', CLIENT_SEARCH: 'Recherche d’un client',
-  CLIENT_BLOCKED: 'Compte bloqué', CLIENT_UNBLOCKED: 'Compte débloqué', ALERT_RESOLVED: 'Alerte tranchée', ADMIN_ROLE: 'Rôle changé', STAFF_ADDED: 'Employé ajouté', STAFF_UPDATED: 'Employé modifié', API_KEY_CREATED: 'Clé API créée', API_KEY_REVOKED: 'Clé API bloquée', PROGRAM_PUBLISHED: 'Règle publiée', SALES_IMPORTED: 'Ventes importées',
+  CLIENT_BLOCKED: 'Compte bloqué', CLIENT_UNBLOCKED: 'Compte débloqué', ALERT_RESOLVED: 'Alerte tranchée', ADMIN_ROLE: 'Rôle changé', TEAM_LOGIN: 'Connexion à l’équipe', STAFF_ADDED: 'Employé ajouté', STAFF_UPDATED: 'Employé modifié', API_KEY_CREATED: 'Clé API créée', API_KEY_REVOKED: 'Clé API bloquée', PROGRAM_PUBLISHED: 'Règle publiée', SALES_IMPORTED: 'Ventes importées',
 }
 
 function Journal() {

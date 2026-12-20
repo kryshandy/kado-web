@@ -22,6 +22,7 @@ const TRACES = {
   cadenas: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
   droite: 'M9 5l7 7-7 7',
   gauche: 'M15 5l-7 7 7 7',
+  sortir: 'M14 4H5v16h9M10 12h11M17 8l4 4-4 4',
   telecharger: 'M12 4v11M7 11l5 5 5-5M4 20h16',
   effacer: 'M9 6h12v12H9l-6-6zM12 10l5 4M17 10l-5 4',
   cle: 'M12 15.5a4.5 4.5 0 1 1-9 0a4.5 4.5 0 0 1 9 0M10.7 12.3L20 3M16 7l3 3',

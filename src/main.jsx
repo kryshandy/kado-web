@@ -33,11 +33,11 @@ class Secours extends Component {
   }
 }
 
-function Reserve({ si, children }) {
+function Reserve({ si, entree = '/connexion', children }) {
   const { moi } = useSession()
   const { pathname } = useLocation()
   if (moi === undefined) return <Attente />
-  if (!moi) return <Navigate to="/connexion" state={{ retour: pathname }} replace />
+  if (!moi || (entree === '/equipe' && !si(moi))) return <Navigate to={entree} state={{ retour: pathname }} replace />
   // Simple confort d'affichage : le serveur revérifie chaque droit à chaque demande.
   return si(moi) ? children : <Navigate to="/app" replace />
 }
@@ -64,13 +64,14 @@ createRoot(document.getElementById('root')).render(
             <Route path="/" element={<Accueil />} />
             <Route path="/ouvrir" element={<Ouvrir />} />
             <Route path="/connexion" element={<Connexion />} />
+            <Route path="/equipe" element={<Connexion equipe key="equipe" />} />
             <Route path="/q" element={<Ticket />} />
             <Route path="/developpeurs" element={<Developpeurs />} />
             <Route path="/inscrire" element={<Reserve si={() => true}><Inscrire /></Reserve>} />
             <Route path="/app/*" element={<Reserve si={() => true}><Client /></Reserve>} />
             <Route path="/caisse/*" element={<Reserve si={(m) => m.jobs.length}><Caisse /></Reserve>} />
             <Route path="/commerce/*" element={<Reserve si={(m) => m.jobs.some((j) => j.role !== 'CASHIER')}><Commerce /></Reserve>} />
-            <Route path="/admin/*" element={<Reserve si={(m) => m.adminRole}><Admin /></Reserve>} />
+            <Route path="/admin/*" element={<Reserve si={(m) => m.adminRole} entree="/equipe"><Admin /></Reserve>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense></Secours>
