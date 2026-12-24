@@ -43,7 +43,10 @@ export function Editeur() {
   return <Lecture de={lecture}>{(liste) => { const p = liste.find((x) => x.id === id); return p ? <Formule key={id} depart={p.definition} id={id} /> : <Vide titre="Règle introuvable"><Link to="/commerce/regles">Voir les règles</Link></Vide> }}</Lecture>
 }
 
-const Nombre = ({ libelle, valeur, changer, ...reste }) => <Champ libelle={libelle} type="number" min={1} required value={valeur ?? ''} onChange={(e) => changer(e.target.value === '' ? null : Number(e.target.value))} {...reste} />
+const Nombre = ({ libelle, valeur, changer, ...reste }) => <Champ libelle={libelle} type="number" min={1} required value={valeur ?? ''} onChange={(e) => changer(e.target.value === '' ? null : Number(e.target.value))} {...reste} />;
+
+// Déterminer la limite par défaut selon le type de contre
+const limiteParDefaut = (type) => type === 'STAMPS' ? 1 : 3;
 
 function Formule({ depart, id }) {
   const { commerce, annoncer } = useSession()
@@ -110,7 +113,9 @@ function Formule({ depart, id }) {
               <div className="champ">Jours<div className="jours">{JOURS.map((j, i) => <label key={j}><input type="checkbox" checked={r.conditions.daysOfWeek.includes(i + 1)} onChange={(e) => poser('conditions', { daysOfWeek: e.target.checked ? [...r.conditions.daysOfWeek, i + 1].sort() : r.conditions.daysOfWeek.filter((d) => d !== i + 1) })} />{j}</label>)}</div></div>
               <label className="bascule"><span className="large"><b>Seulement à certaines heures</b></span><input type="checkbox" role="switch" checked={Boolean(fenetre)} onChange={(e) => poser('conditions', { timeWindows: e.target.checked ? [{ start: '14:00', end: '17:00' }] : [] })} /></label>
               {fenetre && <div className="deux"><Champ libelle="De" type="time" required value={fenetre.start} onChange={(e) => poser('conditions', { timeWindows: [{ ...fenetre, start: e.target.value }] })} /><Champ libelle="À" type="time" required value={fenetre.end} onChange={(e) => poser('conditions', { timeWindows: [{ ...fenetre, end: e.target.value }] })} /></div>}
-              <Nombre libelle="Achats comptés par client et par jour" max={50} valeur={r.limits.maxCreditsPerClientPerDay} changer={(v) => poser('limits', { maxCreditsPerClientPerDay: v })} />
+              <Nombre libelle="Achats comptés par client et par jour" max={50} valeur={r.limits.maxCreditsPerClientPerDay ?? limiteParDefaut(r.counter.type)} changer={(v) => poser('limits', { maxCreditsPerClientPerDay: v })} />
+              {(r.limits.maxCreditsPerClientPerDay == null || r.limits.maxCreditsPerClientPerDay === 1) && <small className="petit doux">Recommandé : 1 par jour. Cette limite réduit les ventes fictives. Si vous l'augmentez, c'est à vos risques.</small>}
+              {r.limits.maxCreditsPerClientPerDay > 1 && <p className="petit doux">{r.limits.maxCreditsPerClientPerDay} achats par jour maximum : la limite réduit les gains supplémentaires.</p>}
               <label className="bascule"><span className="large"><b>Garder le surplus après le cadeau</b><br /><span className="petit doux">Sinon, le compteur repart de zéro.</span></span><input type="checkbox" role="switch" checked={r.cycle === 'CARRY_OVER'} onChange={(e) => setR({ ...r, cycle: e.target.checked ? 'CARRY_OVER' : 'RESET' })} /></label>
               <Champ libelle="Nom de la règle, pour vous" required minLength={2} maxLength={80} value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} />
             </fieldset>
