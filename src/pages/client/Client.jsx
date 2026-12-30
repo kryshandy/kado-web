@@ -227,7 +227,7 @@ function CodeMinute({ code, renouveler }) {
 }
 
 const cadeauDe = (b) => { const c = b.gifts?.[0] ?? b.offers[0]; return c ? souder(phrase(c)) : 'Cadeau bientôt annoncé' }
-const lieuDe = (b, proche) => [phrase(b.sector), (proche ?? b.stores[0])?.address, proche?.metres != null && `à ${ecrireDistance(proche.metres)}`].filter(Boolean).join(', ')
+const lieuDe = (b, proche) => [b.sector === 'autre' ? 'Commerce' : phrase(b.sector), (proche ?? b.stores[0])?.address, proche?.metres != null && `à ${ecrireDistance(proche.metres)}`].filter(Boolean).join(', ')
 
 /** Tout l'annuaire Kado : d'abord les commerces que le client n'a pas encore, puis ceux de ses cartes. */
 function Decouvrir() {
@@ -251,7 +251,7 @@ function Decouvrir() {
         const groupes = [['À découvrir', trouvees.filter((b) => !miennes.has(b.id))], ['Déjà dans vos cartes', trouvees.filter((b) => miennes.has(b.id))]]
         return (
           <>
-            {secteurs.length > 1 && <div className="filtres" role="group" aria-label="Activité">{[null, ...secteurs].map((s) => <button key={s ?? 'tous'} type="button" aria-pressed={secteur === s} onClick={() => setSecteur(s)}>{s ? phrase(s) : 'Tous'}</button>)}</div>}
+            {secteurs.length > 1 && <div className="filtres" role="group" aria-label="Activité">{[null, ...secteurs].map((s) => <button key={s ?? 'tous'} type="button" aria-pressed={secteur === s} onClick={() => setSecteur(s)}>{s === 'autre' ? 'Autres' : s ? phrase(s) : 'Tous'}</button>)}</div>}
             {trouvees.length ? <Plan key={`${ici}|${trouvees.map((b) => b.id)}`} boutiques={trouvees} ici={ici} miennes={miennes} localiser={localiser} />
               : <Vide titre="Aucune boutique trouvée"><p>Essayez un autre mot.</p><p style={{ marginTop: 16 }}><button type="button" className="bouton second" onClick={() => { setRecherche(''); setSecteur(null) }}>Tout afficher</button></p></Vide>}
             {trouvees.length > 0 && !ici && <p className="petit doux">Votre position reste sur votre appareil.</p>}

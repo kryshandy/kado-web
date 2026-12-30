@@ -81,7 +81,7 @@ ul { list-style: none; padding: 0; }
 
 /* La carte est un paquet : papier du métier, ruban croisé, nœud, étiquette et rabat. Même dessin que l’application mobile. */
 .papier { position: absolute; inset: 0; z-index: -1; display: block; } .vignette { position: relative; isolation: isolate; overflow: hidden; flex: none; display: block; }
-.carte { container-type: inline-size; position: relative; width: 100%; max-width: 440px; border-radius: 20px; overflow: hidden; background: var(--fonce); color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--fonce) 28%, transparent); --axe: 74px; }
+.carte { container-type: inline-size; isolation: isolate; position: relative; width: 100%; max-width: 440px; border-radius: 20px; overflow: hidden; background: var(--fonce); color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--fonce) 28%, transparent); --axe: 74px; }
 .carte-papier { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 14px 12px; min-height: 152px; }
 .carte-papier::after { content: ''; position: absolute; z-index: -1; inset: 0 calc(var(--axe) - 6px) 0 auto; width: 12px; background: linear-gradient(90deg, var(--orange) 10px, var(--ruban-ombre) 0); }
 .carte .progression { width: 124px; height: 124px; }
@@ -97,7 +97,7 @@ ul { list-style: none; padding: 0; }
 .carte:has(.carte-lien) { transition: transform .2s cubic-bezier(.2, .8, .2, 1); } .carte:has(.carte-lien:active) { transform: scale(.985); }
 @container (max-width: 279px) { .carte .progression { display: none; } .carte-papier::after { right: 38px; } .carte-rabat > .noeud { right: 8px; } .carte-etiquette { max-width: none; } }
 .pile-cartes { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; } .pile-cartes > div { width: 100%; max-width: 440px; animation: monter .5s cubic-bezier(.2, .8, .2, 1) backwards; animation-delay: calc(var(--rang) * 60ms); }
-@media (max-width: 699px) { .pile-cartes > div:not(:last-child) { height: 104px; } } @media (min-width: 700px) { .pile-cartes { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 24px 20px; justify-items: start; } }
+@media (max-width: 699px) { .pile-cartes > div:not(:last-child) { height: 98px; } } @media (min-width: 700px) { .pile-cartes { grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 24px 20px; justify-items: start; } }
 @keyframes monter { from { transform: translateY(28px); opacity: 0; } }
 /* Décor de l’accueil : les cartes rangées l’une sur l’autre, comme dans l’application. */
 .empilees { display: grid; justify-items: center; } .empilees > .carte { max-width: 400px; } .empilees > :not(:last-child) { margin-bottom: -134px; } .empilees > :nth-child(1) { rotate: -3deg; } .empilees > :nth-child(2) { rotate: 2deg; } .empilees > :nth-child(3) { rotate: -1deg; }
