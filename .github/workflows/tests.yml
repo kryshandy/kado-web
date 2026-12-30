@@ -1,0 +1,24 @@
+# Render attend la réussite de ces tests avant de publier une nouvelle version de main (backend/render.yaml, checksPass).
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # Les tests comparent alors nos contrats à ceux du serveur publié. En cas d'écart : pousser le serveur d'abord.
+      - run: git clone --quiet --depth 1 https://github.com/kryshandy/kado-backend.git ../backend
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
