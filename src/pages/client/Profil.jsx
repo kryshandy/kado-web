@@ -10,7 +10,7 @@ import { invitationInstaller, useSession } from '../../session'
 
 const GROUPES = [
   ['Pour vous reconnaître', [['FIRST_NAME', 'Mon prénom', 'On vous accueille par votre prénom'], ['LAST_NAME', 'Mon nom'], ['PHONE', 'Mon numéro', 'La boutique pourra vous appeler'], ['BIRTHDAY', 'Mon anniversaire', 'Le jour et le mois, jamais l’année'], ['SEX', 'Femme ou homme']]],
-  ['Pour vous écrire', [['NOTIFICATIONS', 'Notifications', 'Rappels et cadeaux qui expirent'], ['SMS', 'SMS', 'Kado l’envoie, votre numéro reste caché'], ['WHATSAPP', 'WhatsApp', 'Kado l’envoie, votre numéro reste caché']]],
+  ['Pour vous écrire', [['NOTIFICATIONS', 'Notifications', 'Rappels et cadeaux qui expirent']]], // SMS et WHATSAPP restent cachés tant que Kado n'en envoie pas
 ]
 
 export function Partage() {
@@ -71,7 +71,7 @@ function Installer() {
   return (
     <section className="panneau menthe pile-s"><h2>Installer Kado</h2>
       {invitation ? <><p>Kado s’ouvre comme une application et garde vos cartes sans réseau.</p><div><Bouton onClick={async () => { await invitation.prompt(); setInvitation(null) }}>Installer</Bouton></div></>
-        : <p>Sur iPhone : touchez Partager, puis « Sur l’écran d’accueil ». Ailleurs : menu du navigateur, puis « Installer ».</p>}
+        : <p>{/iPhone|iPad/.test(navigator.userAgent) ? 'Touchez Partager, puis « Sur l’écran d’accueil ».' : 'Ouvrez le menu de votre navigateur, puis touchez « Installer ».'}</p>}
     </section>
   )
 }
@@ -98,7 +98,7 @@ export function Profil() {
           <Formulaire key={moi.id} libelle="Enregistrer" envoyer={async (c) => { await appeler('PATCH', '/me', { ...c, birthDate: c.birthDate || null }); await actualiser(); annoncer('Enregistré.') }}>
             <Champ nom="firstName" libelle="Prénom" defaultValue={moi.firstName} autoComplete="given-name" maxLength={60} />
             <Champ nom="lastName" libelle="Nom" defaultValue={moi.lastName} autoComplete="family-name" maxLength={60} />
-            <Champ nom="birthDate" libelle="Date de naissance" type="date" defaultValue={moi.birthDate ?? ''} />
+            <Champ nom="birthDate" libelle="Date de naissance" type="date" min="1900-01-01" max={new Date().toISOString().slice(0, 10)} defaultValue={moi.birthDate ?? ''} />
             <Liste nom="sex" libelle="Sexe" defaultValue={moi.sex} options={[['', 'Je préfère ne pas dire'], ['F', 'Femme'], ['M', 'Homme']]} />
           </Formulaire>
         </section>

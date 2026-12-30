@@ -19,7 +19,10 @@ export const definirAcces = (jeton) => { acces = jeton }
 export const definirCommerce = (id) => { commerce = id }
 export const surDeconnexion = (fonction) => { deconnecte = fonction }
 
-async function envoyer(methode, chemin, corps) {
+// Le serveur peut dormir : son réveil prend jusqu'à une minute. Entrer n'a pas de secours local, donc on attend.
+const REVEIL = 70_000
+
+async function envoyer(methode, chemin, corps, patience = chemin.startsWith('/auth/') ? REVEIL : 8000) {
   let reponse
   const lecture = methode === 'GET'
   try {
@@ -33,10 +36,10 @@ async function envoyer(methode, chemin, corps) {
         ...(commerce && { 'X-Kado-Merchant': commerce }),
       },
       body: corps === undefined ? undefined : JSON.stringify(corps),
-      signal: AbortSignal.timeout(8000), // un réseau trop lent vaut une absence de réseau
+      signal: AbortSignal.timeout(patience), // trop lent : même conduite que sans réseau
     })
-  } catch {
-    throw new ErreurKado('HORS_RESEAU', 'Pas de réseau pour le moment.')
+  } catch (e) {
+    throw new ErreurKado('HORS_RESEAU', e?.name === 'TimeoutError' ? 'Kado met du temps à répondre. Réessayez dans un instant.' : 'Pas de réseau pour le moment.')
   }
   if (reponse.status === 204) return null
   const json = await reponse.json().catch(() => undefined)
@@ -54,9 +57,9 @@ export function renouveler() {
   return renouvellement
 }
 
-export async function appeler(methode, chemin, corps) {
+export async function appeler(methode, chemin, corps, patience) {
   try {
-    return await envoyer(methode, chemin, corps)
+    return await envoyer(methode, chemin, corps, patience)
   } catch (e) {
     if (e.code !== 'UNAUTHENTICATED' || chemin.startsWith('/auth/')) throw e
     acces = null
@@ -66,9 +69,11 @@ export async function appeler(methode, chemin, corps) {
       if (refus.code === 'UNAUTHENTICATED') deconnecte() // trop d'essais ou panne : la session reste bonne
       throw refus
     }
-    return envoyer(methode, chemin, corps)
+    return envoyer(methode, chemin, corps, patience)
   }
 }
+
+export const copieDe = (chemin, proprietaire) => lire('cache', `${proprietaire}|${commerce ?? ''}|${chemin}`)
 
 /** Lecture avec secours local : sans réseau, on rend la dernière copie et sa date. */
 export async function lireAvecCopie(chemin, proprietaire) {

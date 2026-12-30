@@ -41,7 +41,10 @@ function Import({ magasins }) {
   const ouvrir = async (e) => {
     setResultats(null)
     const [f] = e.target.files
-    if (f) setFichier(lireTableau(await f.text()))
+    if (!f) return
+    // Un classeur Excel est une archive : elle commence toujours par « PK ».
+    if (/\.xlsx?$/i.test(f.name) || (await f.slice(0, 2).text()) === 'PK') { e.target.value = ''; setFichier(null); return annoncer('C’est un classeur Excel. Ouvrez-le, puis « Enregistrer sous » au format CSV.') }
+    setFichier(lireTableau(await f.text()))
   }
   const envoyer = async () => {
     const ventes = versVentes(fichier.lignes, choix)
@@ -49,6 +52,8 @@ function Import({ magasins }) {
     const tout = []
     for (let i = 0; i < ventes.length; i += 500) tout.push(...(await appeler('POST', '/merchant/sales/import', { storeId: magasin, sales: ventes.slice(i, i + 500) })).results)
     setResultats(tout)
+    const ecartees = fichier.lignes.length - ventes.length
+    if (ecartees) annoncer(`${ecartees} ligne${ecartees > 1 ? 's' : ''} sans numéro ou sans montant positif, non envoyée${ecartees > 1 ? 's' : ''}.`)
   }
   const colonne = (cle, nom, vide) => <label className="champ">{nom}<Choisir value={choix[cle]} onChange={(e) => setChoix({ ...choix, [cle]: e.target.value === '' ? '' : Number(e.target.value) })}>{vide && <option value="">{vide}</option>}{fichier.entetes.map((c, i) => <option key={i} value={i}>{c || `Colonne ${i + 1}`}</option>)}</Choisir></label>
   return (

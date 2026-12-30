@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import QRCode from 'qrcode'
-import { horsReseau, lireAvecCopie } from '../coeur/api'
+import { copieDe, horsReseau, lireAvecCopie } from '../coeur/api'
 import { useSession } from '../session'
 import { Icone } from './icones'
 import { quand } from './formats'
 
-/** Lit une adresse de l'API. Sans réseau, rend la dernière copie gardée sur l'appareil. */
-export function useLecture(chemin, { toutes } = {}) {
+/**
+ * Lit une adresse de l'API. Sans réseau, rend la dernière copie gardée sur l'appareil.
+ * « copie » la montre dès l'ouverture : réservé aux pages sans formulaire, qui garderait les anciennes valeurs.
+ */
+export function useLecture(chemin, { toutes, copie } = {}) {
   const { moi } = useSession()
   const [etat, setEtat] = useState({ chargement: true })
   const compte = moi?.id ?? 'public'
@@ -19,13 +22,21 @@ export function useLecture(chemin, { toutes } = {}) {
     }
   }, [chemin, compte])
   useEffect(() => {
+    if (copie) copieDe(chemin, compte).then((c) => c && setEtat((avant) => (avant.chargement ? { donnees: c.donnees, date: c.date, enCours: true } : avant))).catch(() => {})
     recharger()
     const revient = () => recharger()
     window.addEventListener('online', revient)
     window.addEventListener('cartes', revient)
     const minuterie = toutes && setInterval(() => document.visibilityState === 'visible' && recharger(), toutes)
     return () => { window.removeEventListener('online', revient); window.removeEventListener('cartes', revient); clearInterval(minuterie) }
-  }, [recharger, toutes])
+  }, [recharger, toutes, copie, chemin, compte])
+  // Serveur endormi ou réseau faible : la page se remet à jour seule, sans attendre que le client la recharge.
+  const vieux = Boolean(etat.date && !etat.enCours) || horsReseau(etat.erreur)
+  useEffect(() => {
+    if (!vieux) return
+    const essai = setInterval(() => document.visibilityState === 'visible' && navigator.onLine && recharger(), 12_000)
+    return () => clearInterval(essai)
+  }, [vieux, recharger])
   return { ...etat, recharger }
 }
 
@@ -35,22 +46,33 @@ export function Lecture({ de, children }) {
     if (de.chargement) return <p className="doux" role="status">Chargement…</p>
     return (
       <div className="panneau pile-s">
-        <p>{horsReseau(de.erreur) ? 'Cette page a besoin du réseau la première fois.' : de.erreur.message}</p>
+        <p>{!horsReseau(de.erreur) ? de.erreur.message : navigator.onLine ? 'Kado met du temps à répondre. Cette page s’ouvrira toute seule, dans une minute au plus.' : 'Cette page a besoin du réseau la première fois.'}</p>
         <div><Bouton genre="second mini" onClick={de.recharger}>Réessayer</Bouton></div>
       </div>
     )
   }
   return (
     <>
-      {de.date && <p className="etiquette attention"><Icone nom="horsligne" taille={18} />Sans réseau, données du {quand(de.date)}</p>}
+      {de.date && <p className={`etiquette attention ${de.enCours ? 'tardif' : ''}`}><Icone nom={de.enCours ? 'synchro' : 'horsligne'} taille={18} />{de.enCours || navigator.onLine ? 'Mise à jour en cours, données du' : 'Sans réseau, données du'} {quand(de.date)}</p>}
       {children(de.donnees.results ?? de.donnees, de.donnees)}
     </>
   )
 }
 
 /** Bouton qui attend la fin de son action et montre l'erreur s'il y en a une. */
+const useLongueur = (occupe, ms) => {
+  const [long, setLong] = useState(false)
+  useEffect(() => {
+    if (!occupe) return
+    const m = setTimeout(() => setLong(true), ms)
+    return () => { clearTimeout(m); setLong(false) }
+  }, [occupe, ms])
+  return long
+}
+
 export function Bouton({ genre = '', onClick, children, disabled, ...reste }) {
   const [occupe, setOccupe] = useState(false)
+  const long = useLongueur(occupe, 700)
   const { annoncer } = useSession()
   const agir = onClick && (async (e) => {
     setOccupe(true)
@@ -62,7 +84,7 @@ export function Bouton({ genre = '', onClick, children, disabled, ...reste }) {
       setOccupe(false)
     }
   })
-  return <button type={onClick ? 'button' : 'submit'} className={`bouton ${genre}`} onClick={agir} disabled={disabled || occupe} {...reste}>{children}</button>
+  return <button type={onClick ? 'button' : 'submit'} className={`bouton ${genre}`} onClick={agir} disabled={disabled || occupe} {...reste}>{long ? 'Un instant…' : children}</button>
 }
 
 const premierDetail = (d) => (d == null ? '' : typeof d === 'string' ? d : premierDetail(Object.values(d)[0]))
@@ -71,6 +93,7 @@ const premierDetail = (d) => (d == null ? '' : typeof d === 'string' ? d : premi
 export function Formulaire({ envoyer, children, libelle, genre = 'plein' }) {
   const [erreur, setErreur] = useState(null)
   const [occupe, setOccupe] = useState(false)
+  const lent = useLongueur(occupe, 5000)
   const soumettre = async (e) => {
     e.preventDefault()
     setOccupe(true)
@@ -87,6 +110,7 @@ export function Formulaire({ envoyer, children, libelle, genre = 'plein' }) {
     <form className="pile" onSubmit={soumettre}>
       {children}
       {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      {lent && <p className="doux" role="status">Kado se réveille. Cela peut prendre une minute, ne fermez pas la page.</p>}
       <button className={`bouton ${genre}`} disabled={occupe}>{occupe ? 'Un instant…' : libelle}</button>
     </form>
   )
@@ -109,12 +133,16 @@ export const Liste = ({ nom, libelle, options, ...reste }) => (
 
 export function Fenetre({ titre, fermer, children }) {
   const ref = useRef(null)
-  useEffect(() => { ref.current.showModal() }, [])
+  const champ = useRef(null)
+  useEffect(() => {
+    ref.current.showModal() // le navigateur choisirait « Fermer » : Entrée fermerait la fenêtre
+    champ.current.querySelector('input:not([type=hidden]), select, textarea')?.focus()
+  }, [])
   return (
     <dialog ref={ref} onClose={fermer} aria-label={titre}>
       <div className="pile">
         <div className="ligne entre"><h2>{titre}</h2><button type="button" className="bouton second mini" onClick={() => ref.current.close()}>Fermer</button></div>
-        {children}
+        <div ref={champ} className="pile">{children}</div>
       </div>
     </dialog>
   )

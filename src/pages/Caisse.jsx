@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { appeler, horsReseau } from '../coeur/api'
 import { autoriserCaisse, caisseDe, envoyerVentes, oublierVente, vendreHorsLigne, ventesDe } from '../coeur/horsligne'
-import { Bouton, Champ, Etiquette, Fenetre, Formulaire, Qr } from '../interface/communs'
+import { Bouton, Champ, Etiquette, Fenetre, Formulaire, Liste, Qr, useLecture } from '../interface/communs'
 import { Coque } from '../interface/Coque'
 import { fcfa, phrase, quand, souder, unites } from '../interface/formats'
 import { Icone } from '../interface/icones'
@@ -13,6 +13,17 @@ const GERANTS = ['MANAGER', 'OWNER']
 
 function Pave({ montant, changer }) {
   const taper = (t) => changer((m) => (t === '' ? Math.floor(m / 10) : Math.min(Number(`${m}${t}`), 10_000_000)))
+  const dernier = useRef(taper)
+  useEffect(() => { dernier.current = taper })
+  useEffect(() => { // sur un ordinateur, la caissière tape au clavier
+    const touche = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]') || e.target.closest?.('input, select, textarea')) return
+      if (/^\d$/.test(e.key)) dernier.current(e.key)
+      else if (e.key === 'Backspace') dernier.current('')
+    }
+    window.addEventListener('keydown', touche)
+    return () => window.removeEventListener('keydown', touche)
+  }, [])
   return (
     <div className="pave">
       {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0'].map((t) => <button type="button" key={t} onClick={() => taper(t)}>{t}</button>)}
@@ -40,7 +51,7 @@ function Ventes({ ventes, recharger, envoyer }) {
 
 export default function Caisse() {
   const { commerce } = useSession()
-  return <Coque espace="caisse" genre="caisse"><Guichet key={commerce.merchantId} /></Coque>
+  return <Coque espace="caisse" genre="caisse" retour={commerce.role === 'CASHIER' ? null : commerce.role === 'SUPERVISOR' ? '/commerce/operations' : '/commerce'}><Guichet key={commerce.merchantId} /></Coque>
 }
 
 function Guichet() {
@@ -80,10 +91,11 @@ function Guichet() {
   const encaisser = async () => {
     if (enLigne) {
       try {
-        const { ticketId, qrUrl, expiresAt } = await appeler('POST', '/cashier/tickets', { amount: montant })
+        const { ticketId, qrUrl, expiresAt } = await appeler('POST', '/cashier/tickets', { amount: montant }, caisse ? 4000 : undefined)
         return setVue({ type: 'ticket', id: ticketId, qr: qrUrl, fin: `Valable jusqu’à ${new Date(expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` })
       } catch (e) {
-        if (!horsReseau(e)) throw e // sinon, on continue sans réseau
+        if (!horsReseau(e)) throw e
+        if (!caisse) throw new Error(`${e.message} Pour vendre pendant une coupure, autorisez d’abord cet appareil à travailler sans réseau.`)
       }
     }
     const vente = await signerVente()
@@ -110,9 +122,9 @@ function Guichet() {
   }
   const cadeauScanne = async ({ jeton }) => {
     try {
-      setVue({ type: 'remettre', cadeau: await appeler('POST', '/cashier/rewards', { token: jeton }) })
+      setVue({ type: 'remettre', cadeau: await appeler('POST', '/cashier/rewards', { token: jeton }, 70_000) })
     } catch (e) {
-      annoncer(horsReseau(e) ? 'Remettre un cadeau demande du réseau, pour qu’il ne serve qu’une fois.' : e.message)
+      annoncer(horsReseau(e) ? 'Remettre un cadeau demande du réseau, pour qu’il ne serve qu’une fois. S’il était déjà scanné, il revient dans 10 minutes.' : e.message)
       setVue(null)
     }
   }
@@ -145,7 +157,7 @@ function Guichet() {
       {commerce.status !== 'ACTIVE' && <p className="panneau sable">{commerce.status === 'PENDING' ? 'Kado vérifie encore votre dossier. Vous pourrez donner des points après l’accord.' : 'Ce commerce ne peut pas donner de points pour le moment.'}</p>}
       {attente + refus > 0 && <button type="button" className="panneau sable ligne" onClick={() => setVue(null) || document.getElementById('ventes').showModal()}><Icone nom="synchro" /><span className="large" style={{ textAlign: 'left' }}>{[attente && `${attente} vente${attente > 1 ? 's' : ''} à envoyer`, refus && `${refus} refusée${refus > 1 ? 's' : ''}`].filter(Boolean).join(', ')}</span><Icone nom="droite" /></button>}
       <dialog id="ventes" aria-label="Ventes gardées"><div className="pile"><div className="ligne entre"><h2>Ventes gardées</h2><form method="dialog"><button className="bouton second mini">Fermer</button></form></div><Ventes ventes={ventes} recharger={recharger} envoyer={envoyer} /></div></dialog>
-      <div className="panneau centre ajuste"><p className="doux">Montant de l’achat</p><p className="chiffre" style={{ '--n': fcfa(montant).length }} aria-live="polite">{fcfa(montant)}</p></div>
+      <div className="panneau centre ajuste"><h1 className="doux" style={{ font: 'inherit' }}>Montant de l’achat</h1><p className="chiffre" style={{ '--n': fcfa(montant).length }} aria-live="polite">{fcfa(montant)}</p></div>
       <Pave montant={montant} changer={(m) => { achat.current = null; setMontant(m) }} />
       <Bouton genre="accent" disabled={!montant} onClick={encaisser}><Icone nom="qr" />Afficher le code</Bouton>
       <div className="ligne plie">
@@ -240,20 +252,22 @@ function Remise({ id, cadeau, depart, fini }) {
       {remise !== null && <div className="panneau menthe plein"><p className="rangee entre"><span>Remise</span><b>{fcfa(remise)}</b></p><p className="rangee entre"><span>À payer</span><b className="chiffre">{fcfa(achat - remise)}</b></p></div>}
       <p className="doux">Il est réservé pendant 10 minutes.</p>
       <Bouton genre="accent" onClick={async () => { await appeler('POST', `/cashier/rewards/${id}/deliver`); setRemis(true) }}>Cadeau remis au client</Bouton>
-      <button type="button" className="bouton second" onClick={fini}>Pas maintenant</button>
+      <Bouton genre="second" onClick={async () => { await appeler('DELETE', `/cashier/rewards/${id}`).catch(() => {}); fini() }}>Pas maintenant</Bouton>
     </div>
   )
 }
 
 function Autoriser({ commerce, pret }) {
   const [ouvert, setOuvert] = useState(false)
+  const magasins = useLecture('/merchant/stores').donnees ?? []
   return (
     <>
       <button type="button" className="rangee panneau" onClick={() => setOuvert(true)}><Icone nom="horsligne" /><span className="large"><b>Travailler sans réseau</b><br /><span className="petit doux">Autorisez cet appareil une fois, il pourra continuer pendant les coupures.</span></span><Icone nom="droite" /></button>
       {ouvert && <Fenetre titre="Autoriser cet appareil" fermer={() => setOuvert(false)}>
         <p>Il pourra donner des tickets au nom de votre commerce. Vous pouvez le bloquer à tout moment dans « Caisses ».</p>
-        <Formulaire libelle="Autoriser" envoyer={async ({ nom }) => { pret(await autoriserCaisse(commerce, nom)); setOuvert(false) }}>
+        <Formulaire libelle="Autoriser" envoyer={async ({ nom, magasin }) => { pret(await autoriserCaisse(commerce, nom, magasin)); setOuvert(false) }}>
           <Champ nom="nom" libelle="Nom de cet appareil" placeholder="Comptoir" required minLength={2} maxLength={60} autoFocus />
+          {magasins.length > 1 && <Liste nom="magasin" libelle="Établissement" options={magasins.map((s) => [s.id, s.name])} />}
         </Formulaire>
       </Fenetre>}
     </>

@@ -53,7 +53,7 @@ const cadeauxDe = (cartes) => cartes.flatMap((c) => c.rewards.map((r) => ({ ...r
 
 function Cartes() {
   const { moi } = useSession()
-  const lecture = useLecture('/me/cards')
+  const lecture = useLecture('/me/cards', { copie: true })
   const [gardes, setGardes] = useState(0)
   useEffect(() => { ticketsGardes(moi.id).then((t) => setGardes(t.length)) }, [moi, lecture.donnees])
   return (
@@ -79,7 +79,7 @@ function Retour({ vers, titre }) {
 
 function Detail() {
   const { id } = useParams()
-  const lecture = useLecture('/me/cards')
+  const lecture = useLecture('/me/cards', { copie: true })
   const historique = useLecture(`/me/history?limit=200&merchant=${id}`)
   return (
     <div className="pile"><Lecture de={lecture}>{(cartes) => {
@@ -164,15 +164,15 @@ function MonCode() {
     <div className="pile centre">
       <h1>Montrez ce code à la caisse</h1>
       {jeton && <Qr contenu={jeton} titre="Votre code client" />}
-      {jeton === null && <div className="panneau pile-s"><p>Cet appareil doit être préparé une fois avec du réseau.</p><Bouton onClick={actualiser}>Préparer maintenant</Bouton></div>}
+      {jeton === null && <div className="panneau pile-s"><p>Cet appareil doit être préparé une fois avec du réseau.</p><Bouton onClick={async () => { await actualiser(); if (!(await telephoneDe(moi.id))) throw new Error('Kado ne répond pas encore. Réessayez dans un instant.') }}>Préparer maintenant</Bouton></div>}
       <p className="doux">Il change toutes les 30 secondes et marche sans réseau.</p>
-      <Link to="/app/scanner">Scanner le code du commerçant</Link>
+      <Link className="bouton second" to="/app/scanner">Scanner le code du commerçant</Link>
     </div>
   )
 }
 
 function Cadeaux() {
-  const lecture = useLecture('/me/cards')
+  const lecture = useLecture('/me/cards', { copie: true })
   return (
     <Page titre="Mes cadeaux">
       <Lecture de={lecture}>{(cartes) => {

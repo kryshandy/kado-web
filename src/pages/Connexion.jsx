@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { appeler } from '../coeur/api'
 import { Bouton, Champ, Formulaire } from '../interface/communs'
@@ -24,6 +24,7 @@ export default function Connexion({ equipe }) {
   const aller = useNavigate()
   const [destinataire, setDestinataire] = useState(null)
   const [attente, setAttente] = useState(0) // secondes avant de pouvoir redemander un code
+  const entree = useRef(null) // un code ne sert qu'une fois : accepté, on ne le renvoie pas si la suite est coupée
   const t = equipe ? EQUIPE : CLIENT
   useEffect(() => {
     if (attente <= 0) return
@@ -50,13 +51,14 @@ export default function Connexion({ equipe }) {
           <>
             <div className="pile-s"><h1>{t.recu}</h1><p className="doux">{t.envoye(destinataire)}</p></div>
             <Formulaire key="code" libelle="Me connecter" envoyer={async ({ code }) => {
-              const { profil } = await connecter(await t.entrer({ [t.champ]: destinataire, code }))
+              entree.current ??= await t.entrer({ [t.champ]: destinataire, code })
+              const { profil } = await connecter(entree.current)
               aller(state?.retour ?? espaceDe(profil), { replace: true })
             }}>
               <Champ nom="code" libelle="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus />
             </Formulaire>
             <Bouton genre="second" disabled={attente > 0} onClick={async () => { await t.demander({ [t.champ]: destinataire }); setAttente(45); annoncer('Un nouveau code est parti.') }}>{attente > 0 ? `Rien reçu ? Nouveau code dans ${attente} s` : 'Recevoir un nouveau code'}</Bouton>
-            <button type="button" className="bouton second" onClick={() => setDestinataire(null)}>{t.modifier}</button>
+            <button type="button" className="bouton second" onClick={() => { entree.current = null; setDestinataire(null) }}>{t.modifier}</button>
           </>
         )}
       </div>

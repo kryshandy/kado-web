@@ -11,6 +11,7 @@ import ticket from '../contrats/ticket-hors-ligne.json'
 import { bd } from './coeur/base'
 import Accueil from './pages/Accueil'
 import Caisse from './pages/Caisse'
+import Connexion from './pages/Connexion'
 import Developpeurs from './pages/Developpeurs'
 import Admin from './pages/admin/Admin'
 import Client from './pages/client/Client'
@@ -126,3 +127,49 @@ it('un cadeau déjà scanné par la caisse se met à jour, même en revenant sur
   await avancer(3000)
   await screen.findByText('Bon cadeau !')
 }, 20_000)
+
+it('deux appuis rapprochés ne publient la règle qu’une fois', async () => {
+  qui = 'commerce'
+  let publiees = 0
+  change['POST /merchant/programs'] = () => { publiees++; return { id: 'neuve' } }
+  render(<MemoryRouter initialEntries={['/commerce/regles/nouvelle']}><Session><Pret><Routes><Route path="/commerce/*" element={<Commerce />} /></Routes></Pret></Session></MemoryRouter>)
+  const bouton = await screen.findByRole('button', { name: 'Publier la règle' })
+  act(() => { bouton.click(); bouton.click() })
+  await waitFor(() => expect(publiees).toBe(1))
+  await act(() => new Promise((r) => setTimeout(r, 100)))
+  expect(publiees).toBe(1)
+})
+
+it('la copie s’affiche sans attendre, puis se remet à jour quand le serveur répond', async () => {
+  qui = 'client'
+  ouvrir('/app')
+  await screen.findAllByText(/Marché Horizon/)
+  cleanup()
+  accelerer()
+  change['GET /me/cards'] = () => { throw new TypeError('coupé') }
+  const { container } = ouvrir('/app')
+  await screen.findAllByText(/Marché Horizon/)
+  await waitFor(() => expect(container.textContent).toMatch(/données du/i))
+  change = {}
+  await avancer(13_000)
+  await waitFor(() => expect(container.textContent).not.toMatch(/données du/i))
+})
+
+it('un code accepté juste avant une coupure n’est pas renvoyé', async () => {
+  qui = 'client'
+  let entrees = 0
+  change['POST /auth/refresh'] = () => { throw new TypeError('coupé') }
+  change['POST /auth/code'] = () => ({})
+  change['POST /auth/login'] = () => { entrees++; return { access: 'essai' } }
+  change['GET /me'] = () => { throw new TypeError('coupé') }
+  render(<MemoryRouter initialEntries={['/connexion']}><Session><Routes><Route path="/connexion" element={<Connexion />} /><Route path="*" element={<p>Entré</p>} /></Routes></Session></MemoryRouter>)
+  fireEvent.change(await screen.findByLabelText(/numéro/i), { target: { value: '690000002' } })
+  fireEvent.click(screen.getByRole('button', { name: /Recevoir le code/ }))
+  fireEvent.change(await screen.findByLabelText(/code/i), { target: { value: '123456' } })
+  fireEvent.click(screen.getByRole('button', { name: /Me connecter/ }))
+  await screen.findByText(/réseau/i)
+  delete change['GET /me']
+  fireEvent.click(screen.getByRole('button', { name: /Me connecter/ }))
+  await screen.findByText('Entré')
+  expect(entrees).toBe(1)
+})

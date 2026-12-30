@@ -9,8 +9,13 @@ import { Gain, TicketGarde } from './Gain'
 export default function Ticket() {
   const { moi } = useSession()
   const aller = useNavigate()
-  const [qr] = useState(() => lireQr(window.location.hash))
+  const [qr, setQr] = useState(() => lireQr(window.location.hash))
   const [etat, setEtat] = useState(null)
+  useEffect(() => { // un second ticket ouvert dans le même onglet ne recharge pas la page
+    const autre = () => { if (window.location.hash.length > 1) { setEtat(null); setQr(lireQr(window.location.hash)) } }
+    window.addEventListener('hashchange', autre)
+    return () => window.removeEventListener('hashchange', autre)
+  }, [])
 
   useEffect(() => {
     if (moi === undefined || !qr) return

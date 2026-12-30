@@ -17,9 +17,11 @@ export default function Inscrire() {
         <div className="pile-s"><h1>Votre commerce</h1><p className="doux">Vous pourrez créer votre règle tout de suite. Kado vérifie votre dossier avant votre premier client.</p></div>
         <Carte commerce={{ ...vu, name: vu.name || 'Votre commerce' }} programme={{ unit: 'STAMPS', value: 2, next: 5, nextReward: 'le cadeau de votre choix' }} />
         <Formulaire libelle="Envoyer mon dossier" envoyer={async (champs) => {
-          const { id } = await appeler('POST', '/merchants', champs)
-          await actualiser()
-          choisirCommerce(id)
+          const id = await appeler('POST', '/merchants', champs, 70_000).then((m) => m.id, (e) => { if (e.code !== 'ALREADY_EXISTS') throw e })
+          const profil = await actualiser() // dossier déjà parti lors d'un essai coupé : on ouvre le commerce créé
+          const cree = id ?? profil.jobs.find((j) => j.status === 'PENDING')?.merchantId
+          if (!cree) throw new Error('Vous avez déjà envoyé un dossier.')
+          choisirCommerce(cree)
           aller('/commerce/regles')
         }}>
           <Champ nom="name" libelle="Nom du commerce" required minLength={2} maxLength={100} autoFocus onChange={voir('name')} />

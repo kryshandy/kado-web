@@ -44,6 +44,12 @@ export default function Commerce() {
   )
 }
 
+const ARRET = {
+  REJECTED: ['Votre dossier n’a pas été accepté', 'Vous ne pouvez pas donner de points. L’équipe Kado peut vous en dire la raison.'],
+  SUSPENDED: ['Votre commerce est suspendu', 'Vos clients gardent leurs points, mais vous ne pouvez plus en donner. L’équipe Kado peut vous en dire la raison.'],
+  CLOSED: ['Votre commerce est fermé sur Kado', 'Il n’apparaît plus dans l’annuaire et ne donne plus de points.'],
+}
+
 function Tableau30() {
   const { commerce } = useSession()
   const stats = useLecture('/merchant/statistics')
@@ -54,6 +60,7 @@ function Tableau30() {
       return (
         <Page titre={part === null ? 'Bienvenue' : `${part} % de vos clients sont revenus`} sous="Sur les 30 derniers jours" action={<Link className="bouton accent" to="/caisse">Ouvrir la caisse</Link>}>
           {commerce.status === 'PENDING' && <p className="panneau sable">Kado vérifie votre dossier. En attendant, <Link to="/commerce/regles">préparez votre règle de fidélité</Link>.</p>}
+          {ARRET[commerce.status] && <p className="panneau sable" role="alert"><b>{ARRET[commerce.status][0]}</b><br />{ARRET[commerce.status][1]}</p>}
           <div className="panneau chiffres">
             <Chiffre nom="Clients actifs" valeur={nombre(s.activeClients)} aide={`${nombre(s.clients)} carte${s.clients > 1 ? 's' : ''} au total`} />
             <Chiffre nom="Achats" valeur={nombre(s.purchases)} aide={fcfa(s.revenue)} />
@@ -100,6 +107,7 @@ function Clients() {
 function Equipe() {
   const { commerce, moi } = useSession()
   const equipe = useLecture('/merchant/team')
+  const magasins = useLecture('/merchant/stores').donnees ?? []
   const [ajout, setAjout] = useState(false)
   const [fiche, setFiche] = useState(null)
   const roles = Object.entries(ROLES).filter(([r]) => commerce.role === 'OWNER' || ['CASHIER', 'SUPERVISOR'].includes(r)).reverse()
@@ -108,14 +116,15 @@ function Equipe() {
     <Page titre="Équipe" sous="Chaque employé se connecte avec son propre téléphone. Ses limites freinent les erreurs et les abus." action={<button type="button" className="bouton" onClick={() => setAjout(true)}>Ajouter un employé</button>}>
       <Lecture de={equipe}>{(liste) => (
         <Tableau colonnes={['Nom', 'Rôle', 'Matricule', 'Limite par vente', 'Points par jour', 'État', '']} lignes={liste.map((s) => ({
-          cle: s.id, cellules: [<b key="n">{s.name}</b>, ROLES[s.role], s.code, fcfa(s.maxAmount), nombre(s.dailyPointsCap), <Etiquette key="e" genre={s.isActive ? 'ok' : ''}>{s.isActive ? 'Actif' : 'Désactivé'}</Etiquette>, permis(s) && <button key="b" type="button" className="bouton second mini" onClick={() => setFiche(s)}>Modifier</button>],
+          cle: s.id, cellules: [<b key="n">{s.name}</b>, ROLES[s.role], s.code, s.role === 'OWNER' ? 'sans limite' : fcfa(s.maxAmount), s.role === 'OWNER' ? 'sans limite' : nombre(s.dailyPointsCap), <Etiquette key="e" genre={s.isActive ? 'ok' : ''}>{s.isActive ? 'Actif' : 'Désactivé'}</Etiquette>, permis(s) && <button key="b" type="button" className="bouton second mini" onClick={() => setFiche(s)}>Modifier</button>],
         }))} />
       )}</Lecture>
       {ajout && <Fenetre titre="Ajouter un employé" fermer={() => setAjout(false)}>
-        <Formulaire libelle="Ajouter" envoyer={async (c) => { await appeler('POST', '/merchant/team', c); await equipe.recharger(); setAjout(false) }}>
+        <Formulaire libelle="Ajouter" envoyer={async (c) => { await appeler('POST', '/merchant/team', c).catch((e) => { throw e.code === 'ALREADY_EXISTS' ? new Error('Cette personne est déjà dans votre équipe. Touchez « Modifier » sur sa ligne.') : e }); await equipe.recharger(); setAjout(false) }}>
           <Champ nom="firstName" libelle="Prénom" required maxLength={60} autoFocus />
           <Champ nom="phone" libelle="Numéro de téléphone" type="tel" placeholder="6 91 23 45 67" required />
           <Liste nom="role" libelle="Rôle" options={roles} />
+          {magasins.length > 1 && <Liste nom="storeId" libelle="Établissement" options={magasins.map((s) => [s.id, s.name])} />}
         </Formulaire>
       </Fenetre>}
       {fiche && <Fenetre titre={fiche.name} fermer={() => setFiche(null)}>

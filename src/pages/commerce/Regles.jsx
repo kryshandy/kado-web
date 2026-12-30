@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { appeler } from '../../coeur/api'
 import { coutMax, phrase, simuler } from '../../coeur/regles'
@@ -51,8 +51,11 @@ const limiteParDefaut = (type) => type === 'STAMPS' ? 1 : 3;
 function Formule({ depart, id }) {
   const { commerce, annoncer } = useSession()
   const aller = useNavigate()
-  const [r, setR] = useState(depart)
+  // Une ancienne règle peut ne pas avoir de limite : on la montre vide, jamais une valeur qui ne serait pas envoyée.
+  const [r, setR] = useState(() => (id ? depart : { ...depart, limits: { ...depart.limits, maxCreditsPerClientPerDay: depart.limits.maxCreditsPerClientPerDay ?? limiteParDefaut(depart.counter.type) } }))
   const [erreur, setErreur] = useState(null)
+  const [occupe, setOccupe] = useState(false)
+  const envoi = useRef(false)
   const poser = (champ, valeur) => setR((avant) => ({ ...avant, [champ]: { ...avant[champ], ...valeur } }))
   const poserPalier = (i, f) => setR((avant) => ({ ...avant, tiers: avant.tiers.map((t, j) => (i === j ? f(t) : t)) }))
   const cadeau = (i, valeur) => poserPalier(i, (t) => {
@@ -64,10 +67,10 @@ function Formule({ depart, id }) {
   })
   const changerType = (type) => {
     const defaut = { STAMPS: 5, POINTS: 100, CUMULATIVE_AMOUNT: 50000 }[type]
-    setR((a) => ({ ...a, counter: { type, unit: a.counter.unit, ...(type === 'POINTS' && { per: { amount: 500, points: 1 } }) }, tiers: a.tiers.map((t, i) => ({ ...t, threshold: defaut * (i + 1) })) }))
+    setR((a) => ({ ...a, limits: { ...a.limits, maxCreditsPerClientPerDay: limiteParDefaut(type) }, counter: { type, unit: a.counter.unit, ...(type === 'POINTS' && { per: { amount: 500, points: 1 } }) }, tiers: a.tiers.map((t, i) => ({ ...t, threshold: defaut * (i + 1) })) }))
   }
   const fiche = useLecture('/merchant')
-  const complet = r.tiers.every((t) => t.threshold && t.reward.label && (!t.reward.type.endsWith('DISCOUNT') || t.reward.value)) && (!r.counter.per || (r.counter.per.amount && r.counter.per.points)) && r.conditions.daysOfWeek.length > 0
+  const complet = r.tiers.every((t) => t.threshold && t.reward.label && (!t.reward.type.endsWith('DISCOUNT') || t.reward.value)) && (!r.counter.per || (r.counter.per.amount && r.counter.per.points)) && r.conditions.daysOfWeek.length > 0 && Boolean(r.limits.maxCreditsPerClientPerDay)
   const cout = complet && coutMax(r)
   const achats = [Math.max(500, Math.floor((r.conditions.minAmount ?? 0) / 2)), Math.max(5000, r.conditions.minAmount ?? 0), 25000].map((m, i) => (i && m < r.conditions.minAmount ? r.conditions.minAmount * 2 : m))
   const fenetre = r.conditions.timeWindows[0]
@@ -75,13 +78,16 @@ function Formule({ depart, id }) {
 
   const publier = async (e) => {
     e.preventDefault()
+    if (envoi.current) return // deux touches rapides créeraient deux règles, donc deux cadeaux à devoir
+    envoi.current = true
+    setOccupe(true)
     setErreur(null)
     try {
       const regle = { ...r, conditions: { ...r.conditions, minAmount: r.conditions.minAmount ?? 0 } }
-      await (id ? appeler('PUT', `/merchant/programs/${id}`, regle) : appeler('POST', '/merchant/programs', regle))
+      await (id ? appeler('PUT', `/merchant/programs/${id}`, regle, 70_000) : appeler('POST', '/merchant/programs', regle, 70_000)) // le serveur peut dormir
       annoncer('Règle publiée.')
       aller('/commerce/regles')
-    } catch (refus) { setErreur(refus.message + (refus.details?.tiers ? ' Chaque palier doit être plus haut que le précédent.' : '')) }
+    } catch (refus) { setErreur(refus.message + (refus.details?.tiers ? ' Chaque palier doit être plus haut que le précédent.' : '')) } finally { envoi.current = false; setOccupe(false) }
   }
   return (
     <form onSubmit={publier}>
@@ -89,7 +95,8 @@ function Formule({ depart, id }) {
         <div className="grille">
           <div className="pile">
             <fieldset className="panneau pile" style={{ border: 0 }}><h2>1. Ce qui compte</h2>
-              <div className="choix">{COMPTE.map(([v, t, d]) => <label key={v}><input type="radio" name="compte" checked={r.counter.type === v} onChange={() => changerType(v)} />{t}<small className="doux">{d}</small></label>)}</div>
+              <div className="choix">{COMPTE.map(([v, t, d]) => <label key={v}><input type="radio" name="compte" disabled={Boolean(id) && r.counter.type !== v} checked={r.counter.type === v} onChange={() => changerType(v)} />{t}<small className="doux">{d}</small></label>)}</div>
+              {id && <p className="petit doux">Pour compter autrement, arrêtez cette règle et créez-en une autre.</p>}
               {r.counter.type === 'POINTS' && <div className="deux"><Nombre libelle="Points gagnés" valeur={r.counter.per.points} changer={(points) => poser('counter', { per: { ...r.counter.per, points } })} /><Nombre libelle="Pour chaque (FCFA)" valeur={r.counter.per.amount} changer={(amount) => poser('counter', { per: { ...r.counter.per, amount } })} /></div>}
               {r.counter.type === 'STAMPS' && <Champ libelle="Une visite, c’est…" value={r.counter.unit} maxLength={20} required onChange={(e) => poser('counter', { unit: e.target.value })} aide="Au singulier : achat, coiffure, repas" />}
             </fieldset>
@@ -114,8 +121,8 @@ function Formule({ depart, id }) {
               <div className="champ">Jours<div className="jours">{JOURS.map((j, i) => <label key={j}><input type="checkbox" checked={r.conditions.daysOfWeek.includes(i + 1)} onChange={(e) => poser('conditions', { daysOfWeek: e.target.checked ? [...r.conditions.daysOfWeek, i + 1].sort() : r.conditions.daysOfWeek.filter((d) => d !== i + 1) })} />{j}</label>)}</div></div>
               <label className="bascule"><span className="large"><b>Seulement à certaines heures</b></span><input type="checkbox" role="switch" checked={Boolean(fenetre)} onChange={(e) => poser('conditions', { timeWindows: e.target.checked ? [{ start: '14:00', end: '17:00' }] : [] })} /></label>
               {fenetre && <div className="deux"><Champ libelle="De" type="time" required value={fenetre.start} onChange={(e) => poser('conditions', { timeWindows: [{ ...fenetre, start: e.target.value }] })} /><Champ libelle="À" type="time" required value={fenetre.end} onChange={(e) => poser('conditions', { timeWindows: [{ ...fenetre, end: e.target.value }] })} /></div>}
-              <Nombre libelle="Achats comptés par client et par jour" max={50} valeur={r.limits.maxCreditsPerClientPerDay ?? limiteParDefaut(r.counter.type)} changer={(v) => poser('limits', { maxCreditsPerClientPerDay: v })} />
-              {(r.limits.maxCreditsPerClientPerDay == null || r.limits.maxCreditsPerClientPerDay === 1) && <small className="petit doux">Recommandé : 1 par jour. Cette limite réduit les ventes fictives. Si vous l'augmentez, c'est à vos risques.</small>}
+              <Nombre libelle="Achats comptés par client et par jour" max={50} valeur={r.limits.maxCreditsPerClientPerDay} changer={(v) => poser('limits', { maxCreditsPerClientPerDay: v })} />
+              {r.limits.maxCreditsPerClientPerDay === 1 && <small className="petit doux">Recommandé : 1 par jour. Cette limite réduit les ventes fictives. Si vous l'augmentez, c'est à vos risques.</small>}
               {r.limits.maxCreditsPerClientPerDay > 1 && <p className="petit doux">{r.limits.maxCreditsPerClientPerDay} achats par jour maximum : la limite réduit les gains supplémentaires.</p>}
               <label className="bascule"><span className="large"><b>Garder le surplus après le cadeau</b><br /><span className="petit doux">Sinon, le compteur repart de zéro.</span></span><input type="checkbox" role="switch" checked={r.cycle === 'CARRY_OVER'} onChange={(e) => setR({ ...r, cycle: e.target.checked ? 'CARRY_OVER' : 'RESET' })} /></label>
               <Champ libelle="Nom de la règle, pour vous" required minLength={2} maxLength={80} value={r.name} onChange={(e) => setR({ ...r, name: e.target.value })} />
@@ -126,9 +133,9 @@ function Formule({ depart, id }) {
               <Carte commerce={{ name: commerce.merchant, color: commerce.color, sector: fiche.donnees?.sector }} programme={{ text: phrase(r), nextReward: r.tiers[0].reward.label, unit: r.counter.type, value: Math.floor(r.tiers[0].threshold * 0.6), next: r.tiers[0].threshold }} />
               <div><h3>Un client fait trois achats</h3>{simuler(r, achats).map((e, i) => <div key={i} className="rangee entre"><span>{fcfa(e.montant)}</span><b>{e.gain ? unites(e.gain, r.counter.type) : 'rien, sous le minimum'}{e.cadeaux.length > 0 && `, puis ${e.cadeaux.join(' et ')}`}</b></div>)}</div>
               {cout !== null && <p className="panneau sable">Cette règle vous coûte au plus {String(cout).replace('.', ',')} % des achats de vos clients fidèles, si tous sont du même montant.</p>}
-            </> : <p className="doux">Remplissez le cadeau pour voir la carte.</p>}
+            </> : <p className="doux">{r.conditions.daysOfWeek.length ? 'Remplissez toutes les cases pour voir la carte.' : 'Choisissez au moins un jour.'}</p>}
             {erreur && <p className="erreur" role="alert">{erreur}</p>}
-            <button className="bouton" disabled={!complet}>Publier la règle</button>
+            <button className="bouton" disabled={!complet || occupe}>{occupe ? 'Un instant…' : 'Publier la règle'}</button>
           </div>
         </div>
       </Page>

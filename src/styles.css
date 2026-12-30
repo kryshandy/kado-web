@@ -1,4 +1,5 @@
 :root {
+  color-scheme: only light; /* le mode nuit automatique de Chrome rendait la carte illisible */
   --vert: #016146; --vert-actif: #0c835f; --orange: #f5a000; --rouge: #db102b; --nuit: #06281e;
   --encre: #12211b; --gris: #5a6963; --menthe: #e8f3ec; --sable: #fff3db; --rose: #FFF0F1; --fond: #f4f7f5; --trait: #e3eae6;
   --sur-orange: #3a2600; --ambre: #7a4b00; --blanc: #fff;
@@ -17,7 +18,7 @@ a { color: var(--vert); font-weight: 600; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; background: none; }
 button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; box-shadow: 0 0 0 2px var(--nuit); }
 svg { flex: none; }
 ul { list-style: none; padding: 0; }
 .doux { color: var(--gris); } .petit { font-size: 13px; } .erreur { color: var(--rouge); } .chiffre { font: 800 28px/1.2 var(--titre); }
@@ -86,8 +87,8 @@ ul { list-style: none; padding: 0; }
 .carte-papier::after { content: ''; position: absolute; z-index: -1; inset: 0 calc(var(--axe) - 6px) 0 auto; width: 12px; background: linear-gradient(90deg, var(--orange) 10px, var(--ruban-ombre) 0); }
 .carte .progression { width: 124px; height: 124px; }
 .carte-etiquette { flex: 1; min-width: 0; max-width: 260px; padding: 4px; border-radius: 12px; background: var(--base); clip-path: polygon(20px 0, 100% 0, 100% 100%, 0 100%, 0 20px); }
-.carte-etiquette > div { display: grid; gap: 2px; justify-items: start; padding: 12px 8px 12px 14px; border-radius: 9px; background: var(--fonce); clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px); }
-.carte-etiquette strong { font: 800 16px/1.2 var(--titre); } .carte-etiquette b { font: 800 clamp(24px, 10cqw, 36px)/1.05 var(--titre); } .carte-etiquette span { font-size: 13px; color: var(--clair); }
+.carte-etiquette > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; padding: 12px 8px 12px 14px; border-radius: 9px; background: var(--fonce); clip-path: polygon(18px 0, 100% 0, 100% 100%, 0 100%, 0 18px); }
+.carte-etiquette strong { font: 800 16px/1.2 var(--titre); hyphens: auto; overflow-wrap: anywhere; } .carte-etiquette b { font: 800 clamp(24px, 10cqw, 36px)/1.05 var(--titre); } .carte-etiquette span { font-size: 13px; color: var(--clair); }
 .carte-lien { position: absolute; inset: 0; z-index: 1; border-radius: 20px; } .carte-lien:focus-visible { outline-offset: -4px; outline-color: #fff; }
 .carte-rabat { position: relative; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; min-height: 68px; padding: 10px 16px 12px 20px; border-top: 8px solid var(--orange); box-shadow: inset 0 2px var(--ruban-ombre); }
 .carte-rabat > .noeud { position: absolute; right: calc(var(--axe) - 36px); top: -24px; } .carte-rabat p { display: grid; flex: 1 1 9em; min-width: 0; } .carte-rabat p span, .carte-rabat small { font-size: 13px; color: var(--clair); } .carte-rabat p span { padding-right: 80px; } .carte-rabat p b { font: 700 16px/1.25 var(--titre); }
@@ -133,7 +134,8 @@ ul { list-style: none; padding: 0; }
 
 dialog { border: 0; border-radius: var(--r3); padding: clamp(16px, 5vw, 24px); width: min(92vw, 480px); max-height: 90vh; margin: auto; color: inherit; } dialog::backdrop { background: #06281eb3; }
 .annonce { position: fixed; z-index: 20; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 92vw; background: var(--nuit); color: var(--blanc); padding: 12px 20px; border-radius: var(--r1); display: flex; align-items: center; gap: 14px; }
-.annonce button { color: var(--orange); font-weight: 600; min-height: 32px; }
+.annonce[popover] { right: auto; top: auto; margin: 0; border: 0; } .annonce button { color: var(--orange); font-weight: 600; min-height: 44px; }
+.tardif { animation: tardif 0s 1.2s both; } @keyframes tardif { from { visibility: hidden; } to { visibility: visible; } }
 
 /* Un nombre long rétrécit pour rester entier sur sa ligne : --n est son nombre de caractères. */
 .ajuste { container-type: inline-size; } .ajuste .chiffre { font-size: min(var(--max, 40px), 140cqw / var(--n)); }
