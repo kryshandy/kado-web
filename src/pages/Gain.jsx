@@ -10,10 +10,10 @@ const ajoute = (p) => (p.unit === 'CUMULATIVE_AMOUNT' ? `${fcfa(p.gained)} compt
 export function Gain({ gain, recommencer }) {
   const { merchant, programs, unlocked, amount, occurredAt, replayed } = gain
   const [ouvert, setOuvert] = useState(null)
-  const p = programs.find((x) => x.gained > 0)
+  const p = programs.find((x) => x.completed) ?? programs.find((x) => x.gained > 0)
   // Carte complétée puis repartie de zéro : on montre d'abord le paquet plein.
-  const complet = Boolean(unlocked.length && p && p.after === 0 && p.next)
-  const montre = complet ? p.next : p?.after
+  const complet = Boolean(p?.completed)
+  const montre = complet ? p.completed : p?.after
   if (ouvert) return (
     <Deballage commerce={merchant}>
       <Progression unite="STAMPS" valeur={5} sur={5} />
@@ -27,7 +27,7 @@ export function Gain({ gain, recommencer }) {
     <div className="pile">
       <div role="status"><h1>{p ? ajoute(p) : 'Achat enregistré'}</h1><p><b>{p ? phrase(chez(merchant.name)) : 'Cet achat n’atteint pas la règle de ce commerce.'}</b></p>
         <p className="doux">Achat de {fcfa(amount)}, {quand(occurredAt)}{replayed ? '. Déjà compté : vous n’avez rien perdu.' : ''}</p></div>
-      {p && <Carte commerce={merchant} programme={{ ...p, value: montre, next: p.next ?? Math.max(montre, 1) }} depuis={Math.max(0, montre - p.gained)} pret={complet} cadeau={complet ? unlocked[0] : null} />}
+      {p && <Carte commerce={merchant} programme={{ ...p, value: montre, next: complet ? montre : p.next ?? Math.max(montre, 1), nextReward: complet ? `${unlocked.length} cadeaux gagnés` : p.nextReward }} depuis={Math.max(0, montre - p.gained)} pret={complet} cadeau={complet && unlocked.length === 1 ? unlocked[0] : null} />}
       {unlocked.map((c) => <button key={c.id} type="button" className="bouton accent" onClick={() => setOuvert(c)}>{unlocked.length > 1 ? `Ouvrir : ${c.label}` : 'Ouvrir mon cadeau'}</button>)}
       <div className="ligne plie"><Link className="bouton second large" to={`/app/cartes/${merchant.id}`}>Voir ma carte</Link>{recommencer && <button type="button" className="bouton second large" onClick={recommencer}>Scanner un autre ticket</button>}</div>
     </div>

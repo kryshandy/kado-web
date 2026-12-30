@@ -12,7 +12,7 @@ const est = (la) => KM * Math.cos(la * Math.PI / 180)
 const borner = (e) => Math.min(1200, Math.max(8, e))
 
 /** Le client au milieu et ses boutiques les plus proches autour. Sans position, toutes les boutiques. */
-export function cadrer(magasins, ici, l) {
+function cadrer(magasins, ici, l) {
   if (ici) {
     const metres = magasins.map((m) => distance(ici, [m.latitude, m.longitude])).sort((a, b) => a - b)
     return { la: ici[0], lo: ici[1], e: borner((Math.min(l, H) / 2 - 34) / Math.max(0.05, metres[Math.min(4, metres.length - 1)] / 1000)) }
@@ -23,7 +23,7 @@ export function cadrer(magasins, ici, l) {
   const e = borner(Math.min((l - 90) / Math.max((droite - ouest) * est(la), 0.2), (H - 142) / Math.max((haut - bas) * KM, 0.2)))
   return { la: la - 21 / e / KM, lo: (ouest + droite) / 2, e }
 }
-export const placer = (v, m, l) => [l / 2 + (m.longitude - v.lo) * est(v.la) * v.e, H / 2 - (m.latitude - v.la) * KM * v.e]
+const placer = (v, m, l) => [l / 2 + (m.longitude - v.lo) * est(v.la) * v.e, H / 2 - (m.latitude - v.la) * KM * v.e]
 
 export function Plan({ boutiques, ici, miennes, localiser }) {
   const cadre = useRef(null), glisse = useRef(null)
@@ -31,6 +31,8 @@ export function Plan({ boutiques, ici, miennes, localiser }) {
   const [vue, setVue] = useState(null) // null : cadrage automatique
   const [choisie, setChoisie] = useState(null)
   const magasins = boutiques.flatMap((b) => b.stores.filter((s) => s.latitude != null).map((s) => ({ ...s, b })))
+  // Chaque appui sur « Autour de moi » donne un nouveau tableau : on recadre même si le client n'a pas bougé.
+  useEffect(() => { setVue(null); setChoisie(null) }, [ici])
   const vide = !magasins.length
   useEffect(() => {
     if (vide || !window.ResizeObserver) return
@@ -54,7 +56,7 @@ export function Plan({ boutiques, ici, miennes, localiser }) {
   const toucher = (g) => {
     if (g.qui.length === 1) return setChoisie(g.qui[0])
     const milieu = { la: g.qui.reduce((s, m) => s + m.latitude, 0) / g.qui.length, lo: g.qui.reduce((s, m) => s + m.longitude, 0) / g.qui.length }
-    if (v.e < 1100) zoomer(2.4, milieu); else setChoisie(g.qui[(g.qui.indexOf(choisie) + 1) % g.qui.length]) // au même endroit : une par toucher
+    if (v.e < 1100) zoomer(2.4, milieu); else setChoisie(g.qui[(g.qui.findIndex((m) => m.id === choisie?.id) + 1) % g.qui.length]) // au même endroit : une par toucher
   }
   const prendre = (e) => { if (!e.target.closest('a, button')) glisse.current = { x: e.clientX, y: e.clientY, v } }
   const tirer = (e) => {
@@ -65,10 +67,10 @@ export function Plan({ boutiques, ici, miennes, localiser }) {
   const lacher = () => { glisse.current = null }
   return (
     <section ref={cadre} className="plan" style={{ height: H, touchAction: vue ? 'none' : 'pan-y' }} aria-label={`Plan de ${magasins.length} magasin${magasins.length > 1 ? 's' : ''}. La liste est dessous.`}
-      onPointerDown={prendre} onPointerMove={tirer} onPointerUp={lacher} onPointerLeave={lacher} onPointerCancel={lacher}>
+      onPointerDown={prendre} onClick={(e) => { if (!e.target.closest('a, button') && !vue) setChoisie(null) }} onPointerMove={tirer} onPointerUp={lacher} onPointerLeave={lacher} onPointerCancel={lacher}>
       {moi && <svg key={`${ici}`} width={l} height={H} aria-hidden="true"><g transform={`translate(${moi[0]} ${moi[1]})`}><g className="onde">{anneaux.map(([m, r]) => <circle key={m} r={r} />)}</g>{anneaux.map(([m, r]) => <text key={m} x={r * 0.707} y={-r * 0.707 + 4}>{m < 1000 ? `${m} m` : `${m / 1000} km`}</text>)}<circle className="moi" r="8" /></g></svg>}
       {groupes.map((g) => {
-        const [m] = g.qui, seul = g.qui.length === 1, active = g.qui.includes(choisie)
+        const [m] = g.qui, seul = g.qui.length === 1, active = g.qui.some((x) => x.id === choisie?.id)
         return <button type="button" key={m.id} className={`punaise ${active ? 'active' : ''}`} style={{ left: g.x, top: g.y }} onClick={() => toucher(g)} aria-label={seul ? `${m.b.name}, ${m.address ?? ''}` : `${g.qui.length} boutiques proches`}>
           {seul ? <Vignette commerce={m.b} taille={40} ronde /> : <b>{g.qui.length}</b>}{seul && miennes.has(m.b.id) && <i><Icone nom="coche" taille={14} /></i>}{seul && <span aria-hidden="true">{m.address}</span>}
         </button>

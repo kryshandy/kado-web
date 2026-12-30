@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { jour, nombre, phrase, souder, unites } from './formats'
 import { Noeud, Papier, Progression, tons } from './papier'
 
-export const calme = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true
+const calme = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? true
 
 /** Fait avancer une valeur de l'ancienne à la nouvelle : le pétale pousse sous les yeux du client. */
 function useMontee(depuis, valeur) {
@@ -57,16 +57,18 @@ export function PileDeCartes({ cartes }) {
   const avance = (c) => (c.rewards.length ? 2 : c.programs.length ? c.programs[0].value / Math.max(1, c.programs[0].next) : -1)
   const triees = [...cartes].sort((a, b) => avance(a) - avance(b))
   return <div className="pile-cartes">{triees.map((c, i) => (
-    <div key={c.merchant.id} style={{ '--rang': i }}><Carte commerce={c.merchant} programme={c.programs[0]} cadeau={c.rewards[0]} vers={`/app/cartes/${c.merchant.id}`} versCadeau={c.rewards[0] && `/app/cadeaux/${c.rewards[0].id}`} /></div>
+    <div key={c.merchant.id} className={c.rewards.length ? 'avec-cadeau' : ''} style={{ '--rang': i }}><Carte commerce={c.merchant} programme={c.programs[0]} cadeau={c.rewards[0]} vers={`/app/cartes/${c.merchant.id}`} versCadeau={c.rewards[0] && `/app/cadeaux/${c.rewards[0].id}`} /></div>
   ))}</div>
 }
 
 /** Le papier s'écarte et montre le cadeau. */
 export function Deballage({ commerce, children }) {
   const [ouvert, setOuvert] = useState(false)
+  const contenu = useRef(null)
+  useEffect(() => { if (ouvert) contenu.current.focus({ preventScroll: true }) }, [ouvert])
   return (
     <div className={`deballage ${ouvert ? 'ouvert' : ''}`} style={tons(commerce.color)}>
-      <div className="deballe" inert={!ouvert}>{children}</div>
+      <div ref={contenu} className="deballe" tabIndex={-1} inert={!ouvert}>{children}</div>
       <button type="button" className="emballage" onClick={() => setOuvert(true)} inert={ouvert} aria-label="Ouvrir le cadeau">
         <span><Papier commerce={commerce} echelle={1.5} /></span><span><Papier commerce={commerce} echelle={1.5} /></span>
         <i /><Noeud taille={150} /><b>Touchez pour ouvrir</b>

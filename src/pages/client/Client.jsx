@@ -188,17 +188,23 @@ function Cadeau() {
   const { id } = useParams()
   const { enLigne } = useSession()
   const aller = useNavigate()
-  const lecture = useLecture('/me/cards', { toutes: 3000 }) // on guette le scan de la caisse
   const [code, setCode] = useState(null)
+  const lecture = useLecture('/me/cards', { toutes: code ? 3000 : undefined }) // code affiché : on guette le scan de la caisse
   const [recu, setRecu] = useState(false)
-  const montrer = async () => setCode(await appeler('POST', `/me/rewards/${id}/show`))
+  const vu = lecture.donnees && cadeauxDe(lecture.donnees).find((c) => c.id === id)?.status
+  const [scan, setScan] = useState(false) // la caisse l'avait scanné : s'il disparaît, c'est qu'elle l'a remis
+  if (vu && scan !== (vu === 'RESERVED')) setScan(vu === 'RESERVED')
+  const montrer = async () => {
+    const recu = await appeler('POST', `/me/rewards/${id}/show`)
+    setCode({ ...recu, fin: Date.now() + DUREE_CODE })
+  }
   const fete = <div className="gagne pile centre"><Noeud taille={130} contour="var(--sur-orange)" /><h1>Bon cadeau !</h1><p>Il est bien utilisé. À la prochaine !</p><button type="button" className="bouton accent" onClick={() => aller('/app')}>Revenir à mes cartes</button></div>
   if (recu) return fete
   return (
     <div className="pile"><Lecture de={lecture}>{(cartes) => {
       const cadeau = cadeauxDe(cartes).find((c) => c.id === id)
-      if (!cadeau && code) return fete // le code était affiché et la caisse vient de confirmer la remise
-      if (!cadeau) return <Vide titre="Ce cadeau n’est plus disponible"><Link to="/app/cadeaux">Voir mes cadeaux</Link></Vide>
+      if (!cadeau && scan) return fete
+      if (!cadeau) return <Vide titre="Ce cadeau n’est plus disponible"><p>Il a été utilisé, ou sa date est passée.</p><Link to="/app/cadeaux">Voir mes cadeaux</Link></Vide>
       const scanne = cadeau.status === 'RESERVED'
       return (
         <>
@@ -217,11 +223,14 @@ function Cadeau() {
   )
 }
 
+// Compté depuis la réception : l'horloge du téléphone peut avancer ou retarder, le code reste montré 10 minutes.
+const DUREE_CODE = 10 * 60_000
+
 /** Un code qui expire dit combien de temps il reste, puis propose d'en refaire un. */
 function CodeMinute({ code, renouveler }) {
   const [maintenant, setMaintenant] = useState(Date.now)
   useEffect(() => { const m = setInterval(() => setMaintenant(Date.now()), 1000); return () => clearInterval(m) }, [])
-  const s = Math.floor((new Date(code.expiresAt) - maintenant) / 1000)
+  const s = Math.floor((code.fin - maintenant) / 1000)
   if (s < 0) return <div className="panneau pile-s"><h2>Ce code a expiré</h2><p>Votre cadeau est toujours là. Affichez un nouveau code quand vous êtes à la caisse.</p><div><Bouton onClick={renouveler}>Nouveau code</Bouton></div></div>
   return <div className="pile centre"><Qr contenu={code.token} titre="Code de votre cadeau" /><p><b>Montrez ce code à la caisse.</b></p><p className={`compte ${s < 60 ? 'erreur' : 'doux'}`}>Valable encore {s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`}</p></div>
 }
@@ -252,11 +261,11 @@ function Decouvrir() {
         return (
           <>
             {secteurs.length > 1 && <div className="filtres" role="group" aria-label="Activité">{[null, ...secteurs].map((s) => <button key={s ?? 'tous'} type="button" aria-pressed={secteur === s} onClick={() => setSecteur(s)}>{s === 'autre' ? 'Autres' : s ? phrase(s) : 'Tous'}</button>)}</div>}
-            {trouvees.length ? <Plan key={`${ici}|${trouvees.map((b) => b.id)}`} boutiques={trouvees} ici={ici} miennes={miennes} localiser={localiser} />
+            {trouvees.length ? <Plan key={trouvees.map((b) => b.id).sort().join()} boutiques={trouvees} ici={ici} miennes={miennes} localiser={localiser} />
               : <Vide titre="Aucune boutique trouvée"><p>Essayez un autre mot.</p><p style={{ marginTop: 16 }}><button type="button" className="bouton second" onClick={() => { setRecherche(''); setSecteur(null) }}>Tout afficher</button></p></Vide>}
             {trouvees.length > 0 && !ici && <p className="petit doux">Votre position reste sur votre appareil.</p>}
             {groupes.map(([titre, liste]) => liste.length > 0 && <section key={titre} className="pile-s"><h2>{titre}</h2><div className="panneau">{liste.map((b) => (
-              <Link key={b.id} className="rangee" to={b.id}><Vignette commerce={b} /><span className="large"><b>{b.name}</b><br /><span className="petit doux">{lieuDe(b, b.proche)}</span><br /><b className="petit" style={{ ...tons(b.color), color: 'var(--base)' }}>{cadeauDe(b)}</b></span>{miennes.has(b.id) ? <Etiquette genre="ok"><Icone nom="coche" taille={16} />Ajoutée</Etiquette> : <Icone nom="droite" />}</Link>
+              <Link key={b.id} className="rangee" to={b.id}><Vignette commerce={b} /><span className="large"><b>{b.name}</b><br /><span className="petit doux">{lieuDe(b, b.proche)}</span><br /><b className="petit" style={{ ...tons(b.color), color: 'var(--fonce)' }}>{cadeauDe(b)}</b></span>{miennes.has(b.id) ? <Etiquette genre="ok"><Icone nom="coche" taille={16} />Ajoutée</Etiquette> : <Icone nom="droite" />}</Link>
             ))}</div></section>)}
           </>
         )
@@ -291,7 +300,7 @@ function Boutique() {
             <div className="ligne plie">{s.latitude != null && <a className="bouton second mini" href={itineraire(s)} target="_blank" rel="noreferrer"><Icone nom="droite" taille={18} />Y aller</a>}{s.phone && <a className="bouton second mini" href={`tel:${s.phone}`}><Icone nom="appeler" taille={18} />Appeler</a>}</div>
           </div>)}
           <p className="petit doux">Elle ne connaîtra qu’un numéro de client et vos achats chez elle. Vous choisissez le reste.</p>
-          {ajoutee && <Fenetre titre="Votre carte est prête" fermer={() => setAjoutee(false)}><Carte commerce={b} annonce={cadeauDe(b)} /><p className="doux">Elle se remplira à votre prochain achat.</p><Link className="bouton" to={`/app/cartes/${id}`}>Voir ma carte</Link></Fenetre>}
+          {ajoutee && <Fenetre titre="Votre carte est prête" fermer={() => setAjoutee(false)}><Carte commerce={b} annonce={cadeauDe(b)} /><p className="doux">{b.offers.length ? 'Après un achat, scannez le code du commerçant : Kado vérifie s’il compte.' : 'La boutique n’a pas encore publié sa règle.'}</p><Link className="bouton" to={`/app/cartes/${id}`}>Voir ma carte</Link></Fenetre>}
         </>
       )
     }}</Lecture></div>
