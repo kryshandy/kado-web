@@ -36,10 +36,10 @@ async function envoyer(methode, chemin, corps) {
     throw new ErreurKado('HORS_RESEAU', 'Pas de réseau pour le moment.')
   }
   if (reponse.status === 204) return null
-  const json = await reponse.json().catch(() => null)
-  if (reponse.ok) return json
-  // Le serveur est injoignable derrière son relais : même conduite que sans réseau.
-  if (!json?.error && reponse.status >= 500) throw new ErreurKado('HORS_RESEAU', 'Kado ne répond pas pour le moment.')
+  const json = await reponse.json().catch(() => undefined)
+  if (reponse.ok && json !== undefined) return json
+  // Le relais répond à la place du serveur (panne, ou page du site) : même conduite que sans réseau.
+  if (!json?.error && (reponse.ok || reponse.status >= 500)) throw new ErreurKado('HORS_RESEAU', 'Kado ne répond pas pour le moment.')
   throw new ErreurKado(json?.error?.code ?? 'INTERNAL', json?.error?.message ?? 'Une erreur est survenue. Réessayez.', json?.error?.details)
 }
 
