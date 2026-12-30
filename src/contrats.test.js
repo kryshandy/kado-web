@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ETATS, OFFRES, ROLES, SECTEURS } from './interface/formats'
+import { PAPIERS } from './interface/papier'
 
 const racine = new URL('../', import.meta.url)
 const lire = (chemin) => readFileSync(new URL(chemin, racine), 'utf8').replaceAll('\r\n', '\n')
@@ -83,6 +84,8 @@ describe('contrat avec le serveur', () => {
     const tirets = (nom) => nom.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
     for (const [nom, valeur] of Object.entries(couleurs)) if (nom !== 'carte') expect(css).toContain(`--${tirets(nom)}: ${valeur.toLowerCase()};`)
   })
+
+  it('donne à chaque métier le même papier que le mobile', () => expect(PAPIERS).toEqual(JSON.parse(lire('contrats/marque.json')).motifs))
 
   const voisin = new URL('../backend/contrats/', racine)
   it.skipIf(!existsSync(voisin))('a la même copie que le serveur voisin', () => {

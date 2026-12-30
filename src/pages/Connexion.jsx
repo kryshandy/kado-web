@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { appeler } from '../coeur/api'
-import { Champ, Formulaire } from '../interface/communs'
+import { Bouton, Champ, Formulaire } from '../interface/communs'
+import { Bouquet } from '../interface/Bouquet'
 import { espaceDe, useSession } from '../session'
 
 const CLIENT = {
@@ -18,11 +19,17 @@ const EQUIPE = {
 }
 
 export default function Connexion({ equipe }) {
-  const { moi, connecter } = useSession()
+  const { moi, connecter, annoncer } = useSession()
   const { state } = useLocation()
   const aller = useNavigate()
   const [destinataire, setDestinataire] = useState(null)
+  const [attente, setAttente] = useState(0) // secondes avant de pouvoir redemander un code
   const t = equipe ? EQUIPE : CLIENT
+  useEffect(() => {
+    if (attente <= 0) return
+    const m = setTimeout(() => setAttente(attente - 1), 1000)
+    return () => clearTimeout(m)
+  }, [attente])
   // Un membre de l'équipe déjà entré avec son numéro doit encore prouver son adresse.
   if (moi && !destinataire && (!equipe || moi.adminRole)) return <Navigate to={state?.retour ?? espaceDe(moi)} replace />
 
@@ -32,8 +39,9 @@ export default function Connexion({ equipe }) {
         <a href="/"><img src="/kado-logo.svg" alt="Kado, accueil" width="130" height="35" /></a>
         {!destinataire ? (
           <>
+            {!equipe && <><Bouquet /><p className="accroche">Vos cartes de fidélité, au même endroit</p></>}
             <div className="pile-s"><h1>{t.titre}</h1><p className="doux">{t.aide}</p></div>
-            <Formulaire key="adresse" libelle="Recevoir le code" envoyer={async (saisi) => { await t.demander(saisi); setDestinataire(saisi[t.champ]) }}>
+            <Formulaire key="adresse" libelle="Recevoir le code" envoyer={async (saisi) => { await t.demander(saisi); setDestinataire(saisi[t.champ]); setAttente(45) }}>
               <Champ key={t.champ} nom={t.champ} {...t.saisie} required autoFocus />
             </Formulaire>
             <p className="petit doux">{t.note}</p>
@@ -47,6 +55,7 @@ export default function Connexion({ equipe }) {
             }}>
               <Champ nom="code" libelle="Code à 6 chiffres" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required autoFocus />
             </Formulaire>
+            <Bouton genre="second" disabled={attente > 0} onClick={async () => { await t.demander({ [t.champ]: destinataire }); setAttente(45); annoncer('Un nouveau code est parti.') }}>{attente > 0 ? `Rien reçu ? Nouveau code dans ${attente} s` : 'Recevoir un nouveau code'}</Bouton>
             <button type="button" className="bouton second" onClick={() => setDestinataire(null)}>{t.modifier}</button>
           </>
         )}

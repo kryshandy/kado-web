@@ -22,8 +22,8 @@ export function FicheMagasin({ magasin, fermer, enregistre }) {
     if (lu) { setPoint(lu); setPrecision(null) }
     setErreur(!value || lu ? '' : 'Position non reconnue. Ouvrez un lien court, puis copiez l’adresse complète.')
   }
-  const envoyer = async ({ name, address }) => {
-    const corps = { name, address, latitude: point?.[0] ?? null, longitude: point?.[1] ?? null }
+  const envoyer = async ({ name, address, phone, hours }) => {
+    const corps = { name, address, phone, hours, latitude: point?.[0] ?? null, longitude: point?.[1] ?? null }
     await (magasin ? appeler('PATCH', `/merchant/stores/${magasin.id}`, corps) : appeler('POST', '/merchant/stores', corps))
     await enregistre()
     fermer()
@@ -33,6 +33,8 @@ export function FicheMagasin({ magasin, fermer, enregistre }) {
       <Formulaire libelle={magasin ? 'Enregistrer' : 'Ajouter'} envoyer={envoyer}>
         <Champ nom="name" libelle="Nom" placeholder="Bastos" required maxLength={100} defaultValue={magasin?.name} />
         <Champ nom="address" libelle="Adresse ou repère" maxLength={200} defaultValue={magasin?.address} />
+        <Champ nom="phone" libelle="Téléphone du magasin" type="tel" placeholder="6 91 23 45 67" maxLength={20} defaultValue={magasin?.phone} aide="Facultatif. Vos clients pourront appeler depuis Kado." />
+        <Champ nom="hours" libelle="Horaires" placeholder="Lundi à samedi, 8 h à 19 h" maxLength={120} defaultValue={magasin?.hours} />
         <div className="pile-s"><b>Position</b>
           {point ? <div className="panneau menthe pile-s"><p className="ligne"><Icone nom="repere" />{point[0]}, {point[1]}</p>{precision !== null && <p className="petit">À {precision} m près.{precision > 100 && ' Réessayez dehors pour être plus précis.'}</p>}
             <div className="ligne plie"><a className="bouton second mini" href={`https://www.google.com/maps/search/?api=1&query=${point.join(',')}`} target="_blank" rel="noreferrer">Vérifier sur la carte</a><button type="button" className="bouton second mini" onClick={() => setPoint(null)}>Retirer</button></div></div>

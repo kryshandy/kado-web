@@ -12,3 +12,6 @@ export const ROLES = { OWNER: 'Propriétaire', MANAGER: 'Gérant', SUPERVISOR: '
 export const SECTEURS = ['supermarché', 'coiffure', 'restaurant', 'pharmacie', 'boissons', 'boutique', 'autre']
 export const OFFRES = { FREE: 'Gratuit', PRO: 'Pro', BUSINESS: 'Business' }
 export const ETATS = { PENDING: ['En attente', 'attention'], ACTIVE: ['Actif', 'ok'], SUSPENDED: ['Suspendu', 'non'], REJECTED: ['Refusé', 'non'], CLOSED: ['Fermé', ''] }
+export const phrase = (t) => (t ? t[0].toUpperCase() + t.slice(1) : '')
+/** « 12 500 » et « 30 % » ne se coupent pas entre deux lignes. */
+export const souder = (t) => t.replace(/(\d) (?=\d{3}|FCFA|%)/g, '$1\u00a0')

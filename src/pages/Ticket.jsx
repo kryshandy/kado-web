@@ -35,7 +35,7 @@ export default function Ticket() {
     <main className="seul"><div>
       {!qr ? <div className="panneau pile"><h1>Ce code n’est pas un ticket Kado</h1><Link className="bouton" to="/ouvrir">Ouvrir Kado</Link></div>
         : etat?.gain ? <Gain gain={etat.gain} />
-          : etat?.erreur?.garde ? <TicketGarde />
+          : etat?.erreur?.garde ? <TicketGarde sansReseau={qr.type === 'O'} />
             : etat?.erreur ? <div className="panneau pile"><h1>Ticket non ajouté</h1><p>{etat.erreur.message}</p><Link className="bouton" to="/app">Mes cartes</Link></div>
               : <p className="centre" role="status">Nous ajoutons votre ticket…</p>}
     </div></main>

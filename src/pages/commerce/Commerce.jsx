@@ -2,6 +2,7 @@ import { Link, Navigate, Route, Routes } from 'react-router'
 import { useState } from 'react'
 import { appeler } from '../../coeur/api'
 import { caisseDe } from '../../coeur/horsligne'
+import { Carte } from '../../interface/Carte'
 import { Champ, Chiffre, Bouton, Etiquette, Fenetre, Formulaire, Lecture, Liste, Motif, Page, Tableau, Vide, useLecture } from '../../interface/communs'
 import { Coque } from '../../interface/Coque'
 import { ETATS, OFFRES, ROLES, SECTEURS, fcfa, jour, nombre, quand } from '../../interface/formats'
@@ -152,6 +153,8 @@ function Caisses() {
 }
 
 function Reglages() {
+  const [vu, setVu] = useState({}) // ce qui change dans le formulaire se voit aussitôt sur la carte
+  const voir = (champ) => (e) => setVu((avant) => ({ ...avant, [champ]: e.target.value }))
   const { commerce, actualiser, annoncer } = useSession()
   const fiche = useLecture('/merchant')
   const magasins = useLecture('/merchant/stores')
@@ -163,14 +166,15 @@ function Reglages() {
         <div className="grille">
           <section className="panneau pile"><div className="ligne entre"><h2>Votre commerce</h2><Etiquette genre={ETATS[m.status][1]}>{ETATS[m.status][0]}</Etiquette></div>
             {proprietaire ? <Formulaire libelle="Enregistrer" envoyer={async (c) => { await appeler('PATCH', '/merchant', c); await actualiser(); annoncer('Enregistré.') }}>
-              <Champ nom="name" libelle="Nom" defaultValue={m.name} required maxLength={100} />
-              <Liste nom="sector" libelle="Activité" defaultValue={m.sector} options={SECTEURS.map((s) => [s, s])} />
-              <Champ nom="color" libelle="Couleur de la carte" type="color" defaultValue={m.color} />
+              <Champ nom="name" libelle="Nom" defaultValue={m.name} required maxLength={100} onChange={voir('name')} />
+              <Liste nom="sector" libelle="Activité" defaultValue={m.sector} options={SECTEURS.map((s) => [s, s])} onChange={voir('sector')} />
+              <Champ nom="color" libelle="Couleur de la carte" type="color" defaultValue={m.color} onChange={voir('color')} />
+              <Carte commerce={{ ...m, ...vu }} programme={{ unit: 'STAMPS', value: 2, next: 5, nextReward: 'votre cadeau' }} />
             </Formulaire> : <p>{m.name}, {m.sector}</p>}
           </section>
           <div className="pile">
             <section className="panneau pile-s"><h2>Offre {OFFRES[m.plan]}</h2><p className="doux">Pour changer d’offre, écrivez à l’équipe Kado. Le paiement en ligne arrive bientôt.</p></section>
-            <section className="panneau"><h2>Établissements</h2><Lecture de={magasins}>{(l) => l.map((s) => <div key={s.id} className="rangee"><Icone nom="boutique" /><span className="large"><b>{s.name}</b><br /><span className="petit doux">{s.address}</span>{s.latitude == null && <><br /><Etiquette genre="attention">Sans position</Etiquette></>}</span>{proprietaire && <button type="button" className="bouton second mini" onClick={() => setOuverte(s)}>Modifier</button>}</div>)}</Lecture>
+            <section className="panneau"><h2>Établissements</h2><Lecture de={magasins}>{(l) => l.map((s) => <div key={s.id} className="rangee"><Icone nom="boutique" /><span className="large"><b>{s.name}</b><br /><span className="petit doux">{[s.address, s.hours, s.phone].filter(Boolean).join('. ')}</span>{s.latitude == null && <><br /><Etiquette genre="attention">Sans position</Etiquette></>}</span>{proprietaire && <button type="button" className="bouton second mini" onClick={() => setOuverte(s)}>Modifier</button>}</div>)}</Lecture>
               {proprietaire && <Bouton genre="second mini" onClick={() => setOuverte({})}>Ajouter un établissement</Bouton>}</section>
           </div>
         </div>

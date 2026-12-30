@@ -11,6 +11,8 @@ const TRACES = {
   caisse: 'M4 20v-7h16v7zM7 13V8h10v5M10 8V4h7M8 16.500h8',
   bouclier: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',
   telephone: 'M7 3h10v18H7zM11 18h2',
+  appeler: 'M6 3h3l2 5-2.5 1.5a12 12 0 0 0 6 6L16 13l5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 5a2 2 0 0 1 2-2z',
+  loupe: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l5 5',
   repere: 'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
   cloche: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
   activite: 'M3 12h4l3-8 4 16 3-8h4',
@@ -32,19 +34,5 @@ const TRACES = {
 export const Icone = ({ nom, taille = 24 }) => (
   <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d={TRACES[nom]} />
-  </svg>
-)
-
-const FEUILLE = 'M2 22C2 10 9 2 22 2C22 14 14 22 2 22Z'
-/** Un tampon est une boucle du nœud du logo. */
-export const Tampon = ({ plein }) => (
-  <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
-    <path d={FEUILLE} fill={plein ? 'var(--orange)' : 'none'} stroke={plein ? 'none' : 'currentColor'} strokeWidth="1.5" />
-  </svg>
-)
-
-export const Ruban = () => (
-  <svg className="ruban" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
-    <path d="M22 0H37V100H22ZM37 50C37 29 52 16 82 16C82 37 66 50 37 50ZM37 50C66 50 82 63 82 84C52 84 37 71 37 50Z" />
   </svg>
 )

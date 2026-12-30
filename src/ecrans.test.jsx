@@ -46,8 +46,8 @@ const Pret = ({ children }) => (useSession().moi ? children : null)
 
 const ECRANS = [
   ['client', '/app', 'Marché Horizon'], ['client', `/app/cartes/${commerce}`, 'Achat annulé'], ['client', `/app/cartes/${commerce}/partage`, '14/03'],
-  ['client', '/app/code', '30 secondes'], ['client', '/app/cadeaux', 'un cadeau'], ['client', `/app/cadeaux/${cadeau}`, 'un cadeau'],
-  ['client', '/app/decouvrir', 'Marché Horizon'], ['client', '/app/partages', 'Marché Horizon'], ['client', '/app/rappels', 'Un cadeau vous attend'], ['client', '/app/profil', 'Appareil de test'],
+  ['client', '/app/code', '30 secondes'], ['client', '/app/cadeaux', 'Un cadeau'], ['client', `/app/cadeaux/${cadeau}`, 'Un cadeau'],
+  ['client', '/app/decouvrir', 'Déjà dans vos cartes'], ['client', `/app/decouvrir/${commerce}`, 'Dans mes cartes'], ['client', '/app/partages', 'Marché Horizon'], ['client', '/app/rappels', 'Un cadeau vous attend'], ['client', '/app/profil', 'Appareil de test'],
   ['commerce', '/caisse', 'Montant'], ['commerce', '/commerce', 'Ont acheté sous 3 jours'], ['commerce', '/commerce/regles', 'Fidélité'],
   ['commerce', `/commerce/regles/${regle}`, 'un cadeau'], ['commerce', '/commerce/regles/nouvelle', 'Nouvelle règle'], ['commerce', '/commerce/clients', 'Awa'],
   ['commerce', '/commerce/operations', 'Montant tapé deux fois'], ['commerce', '/commerce/equipe', 'Serge Tabi'], ['commerce', '/commerce/caisses', 'Appareil de test'],
@@ -70,4 +70,14 @@ it.each(ECRANS)('%s ouvre %s', async (role, chemin, attendu) => {
   await waitFor(() => { if (!pannes.length) expect(texte()).toContain(attendu) }, { timeout: 4000 })
   expect(pannes).toEqual([])
   expect(inconnues).toEqual([])
+})
+
+it('Découvrir montre aussi les commerces que le client n’a pas encore', async () => {
+  qui = 'client'
+  const avant = reponses['client GET /shops']
+  reponses['client GET /shops'] = [...avant, { ...avant[0], id: 'autre', name: 'Boulangerie du Rond-point' }]
+  try {
+    const { container } = render(<MemoryRouter initialEntries={['/app/decouvrir']}><Session><Pret><Routes><Route path="/app/*" element={<Client />} /></Routes></Pret></Session></MemoryRouter>)
+    await waitFor(() => expect(container.textContent).toMatch(/À découvrir.*Boulangerie du Rond-point.*Déjà dans vos cartes.*Marché Horizon/s), { timeout: 4000 })
+  } finally { reponses['client GET /shops'] = avant }
 })

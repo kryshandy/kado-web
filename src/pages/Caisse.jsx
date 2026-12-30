@@ -3,8 +3,9 @@ import { appeler, horsReseau } from '../coeur/api'
 import { autoriserCaisse, caisseDe, envoyerVentes, oublierVente, vendreHorsLigne, ventesDe } from '../coeur/horsligne'
 import { Bouton, Champ, Etiquette, Fenetre, Formulaire, Qr } from '../interface/communs'
 import { Coque } from '../interface/Coque'
-import { fcfa, quand, unites } from '../interface/formats'
+import { fcfa, phrase, quand, souder, unites } from '../interface/formats'
 import { Icone } from '../interface/icones'
+import { Noeud } from '../interface/papier'
 import { Scanner } from '../interface/Scanner'
 import { useSession } from '../session'
 
@@ -79,8 +80,8 @@ function Guichet() {
   const encaisser = async () => {
     if (enLigne) {
       try {
-        const { qrUrl, expiresAt } = await appeler('POST', '/cashier/tickets', { amount: montant })
-        return setVue({ type: 'ticket', qr: qrUrl, fin: `Valable jusqu’à ${new Date(expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` })
+        const { ticketId, qrUrl, expiresAt } = await appeler('POST', '/cashier/tickets', { amount: montant })
+        return setVue({ type: 'ticket', id: ticketId, qr: qrUrl, fin: `Valable jusqu’à ${new Date(expiresAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.` })
       } catch (e) {
         if (!horsReseau(e)) throw e // sinon, on continue sans réseau
       }
@@ -117,22 +118,21 @@ function Guichet() {
   }
 
   if (vue?.type === 'ticket') return (
-    <div className="pile centre"><h1>Faites scanner ce code</h1><p className="chiffre">{fcfa(montant)}</p><Qr contenu={vue.qr} titre="Code du ticket à scanner par le client" /><p className="doux">{vue.fin}</p><button type="button" className="bouton" onClick={fini}>Client suivant</button></div>
+    <Ticket vue={vue} montant={montant} fini={fini} />
   )
   if (vue?.type === 'credite') {
     const { etat, resultat } = vue.vente
-    const gain = resultat?.programs?.find((p) => p.gained)
     return (
-      <div className="pile centre">
-        {etat === 'REFUSEE' ? <><h1>Points non ajoutés</h1><p>{resultat.message}</p></>
-          : etat === 'ENVOYEE' ? <><h1>{gain ? `${unites(gain.gained, gain.unit)} pour ${resultat.client}` : 'Achat enregistré, sans point'}</h1><p className="doux">Achat de {fcfa(vue.vente.montant)}</p></>
-            : <><h1>Vente gardée</h1><p>Le client recevra ses points au retour du réseau.</p></>}
+      <div className="pile">
+        {etat === 'REFUSEE' ? <Bilan titre="Points non ajoutés" detail={resultat.message} />
+          : etat === 'ENVOYEE' ? <Bilan reussi titre={bilanGain(resultat)} detail={`Achat de ${fcfa(vue.vente.montant)}`} />
+            : <Bilan titre="Vente gardée" detail="Kado la vérifiera au retour du réseau, puis ajoutera les points du client." />}
         <button type="button" className="bouton" onClick={fini}>Client suivant</button>
       </div>
     )
   }
   if (vue?.type === 'remettre') return (
-    <div className="pile centre"><h1>{vue.cadeau.reward.label}</h1>{vue.cadeau.reward.maxDiscountAmount && <p>Sans dépasser {fcfa(vue.cadeau.reward.maxDiscountAmount)}.</p>}<p>Le cadeau est réservé pendant 10 minutes.</p><Bouton genre="accent" onClick={async () => { await appeler('POST', `/cashier/rewards/${vue.cadeau.rewardId}/deliver`); annoncer('Cadeau remis.'); fini() }}>Cadeau remis au client</Bouton><button type="button" className="bouton second" onClick={fini}>Annuler</button></div>
+    <Remise id={vue.cadeau.rewardId} cadeau={vue.cadeau.reward} depart={montant} fini={fini} />
   )
   if (vue) return (
     <div className="pile"><div className="ligne"><button type="button" className="rond" aria-label="Retour" onClick={() => setVue(null)}><Icone nom="gauche" /></button><h1>{vue.type === 'client' ? `Code du client, ${fcfa(montant)}` : 'Code du cadeau'}</h1></div>
@@ -154,6 +154,75 @@ function Guichet() {
       </div>
       {caisse === undefined && GERANTS.includes(commerce.role) && <Autoriser commerce={id} pret={setCaisse} />}
       {caisse && <p className="petit doux centre">Caisse « {caisse.nom} », prête sans réseau.</p>}
+    </div>
+  )
+}
+
+const bilanGain = ({ programs, client }) => {
+  const gain = programs?.find((p) => p.gained > 0)
+  return gain ? `${unites(gain.gained, gain.unit)} pour ${client ?? 'le client'}` : 'Achat enregistré, sans point'
+}
+
+/** Un résultat lisible à un mètre. */
+const Bilan = ({ titre, detail, reussi }) => <div className={`bilan ${reussi ? 'reussi' : ''}`} role="status"><Icone nom={reussi ? 'coche' : 'alerte'} taille={48} /><h1>{titre}</h1><p>{detail}</p></div>
+
+/** Interroge le serveur toutes les trois secondes, jusqu'à ce que « lire » rende une réponse. */
+function useSuivi(actif, lire) {
+  const [reponse, setReponse] = useState(null)
+  const dernier = useRef(lire)
+  useEffect(() => { dernier.current = lire })
+  const verifier = useCallback(async () => {
+    const r = await dernier.current().catch(() => null) // sans réseau, on réessaie au tour suivant
+    if (r) { setReponse(r); navigator.vibrate?.(60) }
+    return r
+  }, [])
+  useEffect(() => {
+    if (!actif || reponse) return
+    const minuterie = setInterval(() => document.visibilityState === 'visible' && verifier(), 3000)
+    return () => clearInterval(minuterie)
+  }, [actif, reponse, verifier])
+  return [reponse, verifier]
+}
+
+function Ticket({ vue, montant, fini }) {
+  const { annoncer } = useSession()
+  const [recu, verifier] = useSuivi(Boolean(vue.id), async () => { const t = await appeler('GET', `/cashier/tickets/${vue.id}`); return t.used && t })
+  const annuler = async () => {
+    try {
+      await appeler('DELETE', `/cashier/tickets/${vue.id}`)
+    } catch (e) {
+      if (e.code === 'TICKET_USED') return verifier() // le client a été plus rapide : on montre son bilan
+      throw horsReseau(e) ? new Error('Pas de réseau. Le code s’arrête seul au bout de 10 minutes.') : e
+    }
+    annoncer('Code annulé. Il ne donne plus rien.')
+    fini()
+  }
+  if (recu) return <div className="pile"><Bilan reussi titre={bilanGain(recu)} detail={`Achat de ${fcfa(montant)}`} /><button type="button" className="bouton" onClick={fini}>Client suivant</button></div>
+  return (
+    <div className="pile centre"><h1>Faites scanner ce code</h1><p className="chiffre">{fcfa(montant)}</p><Qr contenu={vue.qr} titre="Code du ticket à scanner par le client" /><p className="doux">{vue.fin}</p>
+      {vue.id && <p role="status"><b>En attente du scan du client…</b></p>}
+      <button type="button" className="bouton" onClick={fini}>Client suivant</button>
+      {vue.id && <Bouton genre="danger" onClick={annuler}>Annuler ce code</Bouton>}
+    </div>
+  )
+}
+
+/** Un cadeau à remettre. Kado calcule la remise, et se ferme tout seul si le client confirme de son côté. */
+function Remise({ id, cadeau, depart, fini }) {
+  const [achat, setAchat] = useState(depart || '')
+  const [remis, setRemis] = useState(false)
+  const [suivi] = useSuivi(!remis, async () => { const r = await appeler('GET', `/cashier/rewards/${id}`); return r.status === 'USED' && r })
+  const { type, value, label, maxDiscountAmount: plafond } = cadeau
+  const remise = type === 'PERCENT_DISCOUNT' && achat > 0 ? Math.min(Math.floor((achat * value) / 100), plafond ?? Infinity) : null
+  if (remis || suivi) return <div className="pile"><Bilan reussi titre={phrase(label)} detail="Ce cadeau est utilisé. Il ne peut plus servir." /><button type="button" className="bouton" onClick={fini}>Client suivant</button></div>
+  return (
+    <div className="pile centre"><Noeud taille={120} contour="var(--sur-orange)" /><h1>{souder(phrase(label))}</h1>
+      {plafond && <p><b>Remise maximum : {fcfa(plafond)}</b></p>}
+      {type === 'PERCENT_DISCOUNT' && <Champ libelle="Montant de l’achat, en FCFA" type="number" min={0} max={10_000_000} value={achat} onChange={(e) => setAchat(Number(e.target.value) || '')} />}
+      {remise !== null && <div className="panneau menthe plein"><p className="rangee entre"><span>Remise</span><b>{fcfa(remise)}</b></p><p className="rangee entre"><span>À payer</span><b className="chiffre">{fcfa(achat - remise)}</b></p></div>}
+      <p className="doux">Il est réservé pendant 10 minutes.</p>
+      <Bouton genre="accent" onClick={async () => { await appeler('POST', `/cashier/rewards/${id}/deliver`); setRemis(true) }}>Cadeau remis au client</Bouton>
+      <button type="button" className="bouton second" onClick={fini}>Pas maintenant</button>
     </div>
   )
 }

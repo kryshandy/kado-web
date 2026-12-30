@@ -5,6 +5,7 @@ import { telephoneDe } from '../../coeur/horsligne'
 import { Bouton, Champ, Etiquette, Fenetre, Formulaire, Lecture, Liste, Page, useLecture } from '../../interface/communs'
 import { jour } from '../../interface/formats'
 import { Icone } from '../../interface/icones'
+import { Vignette, tons } from '../../interface/papier'
 import { invitationInstaller, useSession } from '../../session'
 
 const GROUPES = [
@@ -31,7 +32,7 @@ export function Partage() {
         const { scopes, seenByShop: vu } = partage ?? lu
         return (
           <>
-            <section className="panneau pile-s" style={{ background: commerce?.color ?? 'var(--vert)', color: '#fff' }} aria-live="polite">
+            <section className="panneau pile-s" style={{ ...tons(commerce?.color), background: 'var(--fonce)', color: '#fff' }} aria-live="polite">
               <p>{commerce?.name ?? 'Cette boutique'} vous voit ainsi</p>
               <div className="panneau ligne" style={{ color: 'var(--encre)' }}><span className="pastille" style={{ background: 'var(--vert)' }}>{vu.label[0]}</span><div><b>{vu.label}</b><p className="petit doux">{[vu.phone, vu.birthday && `anniversaire le ${vu.birthday}`, vu.sex && { F: 'femme', M: 'homme' }[vu.sex]].filter(Boolean).join(', ') || (scopes.FIRST_NAME || scopes.LAST_NAME ? 'Rien d’autre sur vous' : 'Rien de personnel')}</p></div></div>
             </section>
@@ -53,7 +54,7 @@ export function Partages() {
   const lecture = useLecture('/me/cards')
   return (
     <Page titre="Qui sait quoi sur vous" sous="Par défaut, une boutique ne connaît qu’un numéro de client et vos achats chez elle.">
-      <Lecture de={lecture}>{(cartes) => cartes.length ? <div className="panneau">{cartes.map(({ merchant: m }) => <Link key={m.id} className="rangee" to={`/app/cartes/${m.id}/partage`}><span className="pastille" style={{ background: m.color }}>{m.name[0]}</span><b className="large">{m.name}</b><Icone nom="droite" /></Link>)}</div> : <p className="panneau doux">Aucune boutique pour le moment.</p>}</Lecture>
+      <Lecture de={lecture}>{(cartes) => cartes.length ? <div className="panneau">{cartes.map(({ merchant: m }) => <Link key={m.id} className="rangee" to={`/app/cartes/${m.id}/partage`}><Vignette commerce={m} taille={44} /><b className="large">{m.name}</b><Icone nom="droite" /></Link>)}</div> : <p className="panneau doux">Aucune boutique pour le moment.</p>}</Lecture>
     </Page>
   )
 }

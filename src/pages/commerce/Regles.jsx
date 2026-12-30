@@ -66,6 +66,7 @@ function Formule({ depart, id }) {
     const defaut = { STAMPS: 5, POINTS: 100, CUMULATIVE_AMOUNT: 50000 }[type]
     setR((a) => ({ ...a, counter: { type, unit: a.counter.unit, ...(type === 'POINTS' && { per: { amount: 500, points: 1 } }) }, tiers: a.tiers.map((t, i) => ({ ...t, threshold: defaut * (i + 1) })) }))
   }
+  const fiche = useLecture('/merchant')
   const complet = r.tiers.every((t) => t.threshold && t.reward.label && (!t.reward.type.endsWith('DISCOUNT') || t.reward.value)) && (!r.counter.per || (r.counter.per.amount && r.counter.per.points)) && r.conditions.daysOfWeek.length > 0
   const cout = complet && coutMax(r)
   const achats = [Math.max(500, Math.floor((r.conditions.minAmount ?? 0) / 2)), Math.max(5000, r.conditions.minAmount ?? 0), 25000].map((m, i) => (i && m < r.conditions.minAmount ? r.conditions.minAmount * 2 : m))
@@ -122,7 +123,7 @@ function Formule({ depart, id }) {
           </div>
           <div className="panneau pile colle"><h2>Ce que verra votre client</h2>
             {complet ? <>
-              <Carte commerce={{ name: commerce.merchant, color: commerce.color }} programme={{ text: phrase(r), unit: r.counter.type, value: Math.floor(r.tiers[0].threshold * 0.6), next: r.tiers[0].threshold }} />
+              <Carte commerce={{ name: commerce.merchant, color: commerce.color, sector: fiche.donnees?.sector }} programme={{ text: phrase(r), nextReward: r.tiers[0].reward.label, unit: r.counter.type, value: Math.floor(r.tiers[0].threshold * 0.6), next: r.tiers[0].threshold }} />
               <div><h3>Un client fait trois achats</h3>{simuler(r, achats).map((e, i) => <div key={i} className="rangee entre"><span>{fcfa(e.montant)}</span><b>{e.gain ? unites(e.gain, r.counter.type) : 'rien, sous le minimum'}{e.cadeaux.length > 0 && `, puis ${e.cadeaux.join(' et ')}`}</b></div>)}</div>
               {cout !== null && <p className="panneau sable">Cette règle vous coûte au plus {String(cout).replace('.', ',')} % des achats de vos clients fidèles, si tous sont du même montant.</p>}
             </> : <p className="doux">Remplissez le cadeau pour voir la carte.</p>}
