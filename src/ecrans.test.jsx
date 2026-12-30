@@ -26,7 +26,8 @@ let qui, inconnues, pannes, change
 beforeEach(async () => {
   [inconnues, pannes, change] = [[], [], {}]
   vi.stubGlobal('crypto', webcrypto)
-  vi.stubGlobal('fetch', async (adresse, { method }) => {
+  vi.stubGlobal('fetch', async (adresse, { method: envoyee, headers }) => {
+    const method = headers['X-HTTP-Method-Override'] ?? envoyee
     const chemin = adresse.replace('/api/v1', '').split('?')[0].replace(/(shops|rewards|tickets)\/[^/]+/, '$1/{}')
     const corps = change[`${method} ${chemin}`]?.() ?? locales[`${method} ${chemin}`] ?? reponses[`${qui} ${method} ${chemin}`] ?? reponses[`client ${method} ${chemin}`]
     if (!corps) inconnues.push(`${qui} ${method} ${chemin}`)

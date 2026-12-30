@@ -21,11 +21,14 @@ export const surDeconnexion = (fonction) => { deconnecte = fonction }
 
 async function envoyer(methode, chemin, corps) {
   let reponse
+  const lecture = methode === 'GET'
   try {
     reponse = await fetch(`/api/v1${chemin}`, {
-      method: methode,
+      // Une lecture part en POST : le cache devant le site peut servir une page à la place d'un GET, jamais d'un POST.
+      method: lecture ? 'POST' : methode,
       headers: {
         'Content-Type': 'application/json', 'X-Kado-Client': 'web',
+        ...(lecture && { 'X-HTTP-Method-Override': 'GET' }),
         ...(acces && { Authorization: `Bearer ${acces}` }),
         ...(commerce && { 'X-Kado-Merchant': commerce }),
       },
