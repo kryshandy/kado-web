@@ -1,4 +1,4 @@
-import { appeler, horsReseau } from './api'
+import { appeler, ErreurKado, horsReseau } from './api'
 import { bd, ecrire, lire, retirer, tout } from './base'
 import { cleDeChiffrement, creerCles, sceller } from './signature'
 
@@ -29,6 +29,10 @@ export async function vendreHorsLigne({ commerce, montant, matricule, client }) 
   // Le numéro et la vente sont gardés AVANT la signature : fermer la page ne crée jamais deux ventes sous le même numéro.
   const tx = (await bd()).transaction(['appareils', 'ventes'], 'readwrite')
   const caisse = await tx.objectStore('appareils').get(cle)
+  // Le serveur refuserait cette vente plus tard, une fois le client parti : on le dit tout de suite.
+  if (client && (await tx.objectStore('ventes').getAll()).some((v) => v.client === client)) {
+    throw new ErreurKado('CLIENT_CODE_USED', 'Ce code vient déjà de servir. Le client en montre un nouveau dans 30 secondes au plus.')
+  }
   const n = caisse.dernier + 1
   const vente = { caisse: caisse.id, n, commerce, montant, moment: maintenant(), matricule, client, etat: 'A_ENVOYER' }
   tx.objectStore('appareils').put({ ...caisse, dernier: n }, cle)
