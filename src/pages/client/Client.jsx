@@ -189,10 +189,10 @@ function Cadeau() {
   const { enLigne } = useSession()
   const aller = useNavigate()
   const [code, setCode] = useState(null)
-  const lecture = useLecture('/me/cards', { toutes: code ? 3000 : undefined }) // code affiché : on guette le scan de la caisse
+  const [scan, setScan] = useState(false) // la caisse l'avait scanné : s'il disparaît, c'est qu'elle l'a remis
+  const lecture = useLecture('/me/cards', { toutes: code || scan ? 3000 : undefined }) // on guette le scan, puis la remise
   const [recu, setRecu] = useState(false)
   const vu = lecture.donnees && cadeauxDe(lecture.donnees).find((c) => c.id === id)?.status
-  const [scan, setScan] = useState(false) // la caisse l'avait scanné : s'il disparaît, c'est qu'elle l'a remis
   if (vu && scan !== (vu === 'RESERVED')) setScan(vu === 'RESERVED')
   const montrer = async () => {
     const recu = await appeler('POST', `/me/rewards/${id}/show`)

@@ -186,13 +186,17 @@ function useSuivi(actif, lire) {
 
 function Ticket({ vue, montant, fini }) {
   const { annoncer } = useSession()
-  const [expire, setExpire] = useState(false)
+  const [passe, setPasse] = useState(false)
   useEffect(() => {
     if (!vue.id) return
-    const m = setTimeout(() => setExpire(true), 10 * 60_000) // compté ici : l'horloge de la caisse peut être fausse
+    const m = setTimeout(() => setPasse(true), 10 * 60_000) // compté ici : l'horloge de la caisse peut être fausse
     return () => clearTimeout(m)
   }, [vue.id])
-  const [recu, verifier] = useSuivi(Boolean(vue.id) && !expire, async () => { const t = await appeler('GET', `/cashier/tickets/${vue.id}`); return t.used && t })
+  const [recu, verifier] = useSuivi(Boolean(vue.id), async () => {
+    const apres = passe // seule une réponse demandée après l'échéance prouve que personne n'a scanné à temps
+    const t = await appeler('GET', `/cashier/tickets/${vue.id}`)
+    return (t.used || apres) && t
+  })
   const annuler = async () => {
     try {
       await appeler('DELETE', `/cashier/tickets/${vue.id}`)
@@ -203,8 +207,14 @@ function Ticket({ vue, montant, fini }) {
     annoncer('Code annulé. Il ne donne plus rien.')
     fini()
   }
-  if (recu) return <div className="pile"><Bilan reussi titre={bilanGain(recu)} detail={`Achat de ${fcfa(montant)}`} /><button type="button" className="bouton" onClick={fini}>Client suivant</button></div>
-  if (expire) return <div className="pile"><Bilan titre="Ce code a expiré" detail="Il ne donne plus rien. Tapez de nouveau le montant pour en afficher un autre." /><button type="button" className="bouton" onClick={fini}>Revenir à la caisse</button></div>
+  if (recu?.used) return <div className="pile"><Bilan reussi titre={bilanGain(recu)} detail={`Achat de ${fcfa(montant)}`} /><button type="button" className="bouton" onClick={fini}>Client suivant</button></div>
+  if (passe) return (
+    <div className="pile">
+      {recu ? <Bilan titre="Ce code a expiré" detail="Personne ne l’a scanné. Tapez de nouveau le montant pour en afficher un autre." />
+        : <Bilan titre="Vérification en attente" detail="Le client a peut-être scanné à temps. Attendez le réseau avant de refaire un code." />}
+      <button type="button" className="bouton" onClick={fini}>Revenir à la caisse</button>
+    </div>
+  )
   return (
     <div className="pile centre"><h1>Faites scanner ce code</h1><p className="chiffre">{fcfa(montant)}</p><Qr contenu={vue.qr} titre="Code du ticket à scanner par le client" /><p className="doux">{vue.fin}</p>
       {vue.id && <p role="status"><b>En attente du scan du client…</b></p>}

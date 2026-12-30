@@ -2,7 +2,7 @@
 // Chaque écran s'affiche avec de vraies réponses du serveur, enregistrées dans contrats/reponses.json.
 import 'fake-indexeddb/auto'
 import { webcrypto } from 'node:crypto'
-import { cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { Component } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -21,20 +21,20 @@ const commerce = reponses['client GET /me/cards'][0].merchant.id
 const cadeau = reponses['client GET /me/cards'][0].rewards[0].id
 const regle = reponses['commerce GET /merchant/programs'][0].id
 const locales = { 'POST /auth/refresh': { access: 'essai' }, 'POST /me/devices': { deviceId: ticket.appareil, encryptionKey: ticket.cleChiffrement } }
-let qui, inconnues, pannes
+let qui, inconnues, pannes, change
 
 beforeEach(async () => {
-  [inconnues, pannes] = [[], []]
+  [inconnues, pannes, change] = [[], [], {}]
   vi.stubGlobal('crypto', webcrypto)
   vi.stubGlobal('fetch', async (adresse, { method }) => {
-    const chemin = adresse.replace('/api/v1', '').split('?')[0].replace(/(shops|rewards)\/[^/]+/, '$1/{}')
-    const corps = locales[`${method} ${chemin}`] ?? reponses[`${qui} ${method} ${chemin}`] ?? reponses[`client ${method} ${chemin}`]
+    const chemin = adresse.replace('/api/v1', '').split('?')[0].replace(/(shops|rewards|tickets)\/[^/]+/, '$1/{}')
+    const corps = change[`${method} ${chemin}`]?.() ?? locales[`${method} ${chemin}`] ?? reponses[`${qui} ${method} ${chemin}`] ?? reponses[`client ${method} ${chemin}`]
     if (!corps) inconnues.push(`${qui} ${method} ${chemin}`)
     return Response.json(corps ?? { error: { code: 'NOT_FOUND', message: 'Introuvable.' } }, { status: corps ? 200 : 404 })
   })
   for (const magasin of ['cache', 'appareils', 'tickets', 'ventes']) await (await bd()).clear(magasin)
 })
-afterEach(() => { cleanup(); vi.unstubAllGlobals() })
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals() })
 
 class Garde extends Component {
   state = {}
@@ -81,3 +81,47 @@ it('Découvrir montre aussi les commerces que le client n’a pas encore', async
     await waitFor(() => expect(container.textContent).toMatch(/À découvrir.*Boulangerie du Rond-point.*Déjà dans vos cartes.*Marché Horizon/s), { timeout: 4000 })
   } finally { reponses['client GET /shops'] = avant }
 })
+
+const ouvrir = (chemin) => render(<MemoryRouter initialEntries={[chemin]}><Session><Pret><Routes><Route path="/app/*" element={<Client />} /><Route path="/caisse/*" element={<Caisse />} /></Routes></Pret></Session></MemoryRouter>)
+const avancer = (ms) => act(() => vi.advanceTimersByTimeAsync(ms))
+const accelerer = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'], shouldAdvanceTime: true })
+
+it('un code n’est dit expiré que si le serveur confirme que personne ne l’a scanné', async () => {
+  accelerer()
+  qui = 'commerce'
+  const suivi = 'GET /cashier/tickets/{}'
+  const afficher = async () => {
+    ouvrir('/caisse')
+    fireEvent.click(await screen.findByRole('button', { name: '5' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Afficher le code' }))
+    await screen.findByText('En attente du scan du client…')
+  }
+  // Scanné pendant une coupure de la caisse : dix minutes plus tard, on ne propose pas de refaire un code.
+  await afficher()
+  change[suivi] = () => { throw new TypeError('coupé') }
+  await avancer(10 * 60_000)
+  await avancer(3000)
+  await screen.findByText('Vérification en attente')
+  change[suivi] = () => reponses[`commerce ${suivi} (scanné)`]
+  await avancer(3000)
+  await screen.findByText(/1 tampon pour/)
+  cleanup()
+  change = {}
+  await afficher()
+  await avancer(10 * 60_000)
+  await avancer(3000)
+  await screen.findByText('Ce code a expiré')
+}, 20_000)
+
+it('un cadeau déjà scanné par la caisse se met à jour, même en revenant sur la page', async () => {
+  accelerer()
+  qui = 'client'
+  const cartes = structuredClone(reponses['client GET /me/cards'])
+  cartes[0].rewards[0].status = 'RESERVED'
+  change['GET /me/cards'] = () => cartes
+  ouvrir(`/app/cadeaux/${cadeau}`)
+  await screen.findByText('J’ai reçu mon cadeau')
+  cartes[0].rewards = [] // la caisse confirme la remise
+  await avancer(3000)
+  await screen.findByText('Bon cadeau !')
+}, 20_000)
